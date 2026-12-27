@@ -2,7 +2,7 @@
 
 # EzSticking
 
-EzSticking 0.3.4 restyles native percussion stickings, sets stem direction or positions accents across a full MuseScore Studio 4 score. It processes every staff and voice, even if you select just one passage.
+EzSticking 0.3.5 restyles native percussion stickings, sets stem direction or positions accents across a full MuseScore Studio 4 score. It processes every staff and voice, even if you select just one passage.
 
 ## Install
 
