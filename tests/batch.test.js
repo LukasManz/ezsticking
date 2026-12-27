@@ -223,7 +223,8 @@ test("shared beam and both stems change in one undo command", () => {
         get stemDirection() { return direction },
         set stemDirection(value) { ++writes; direction = value }
     }
-    const chords = [0, 1].map(stemDirection => ({ stemDirection, beam }))
+    const chords = [0, 1].map(stemDirection => ({ type: 7, stemDirection, beam }))
+    beam.elements = [chords[0], { type: 25 }, chords[1]]
     assert.equal(apply(host, chords.map(element => ({ element, direction: 2 }))), 2)
     assert.equal(writes, 1)
     assert.equal(beam.stemDirection, 2)

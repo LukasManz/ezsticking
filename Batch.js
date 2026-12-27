@@ -13,8 +13,10 @@ function apply(score, changes) {
                 // An explicit beam direction overrides its chords. Shared
                 // beams need just one write, even across multiple stems.
                 var beam = element.beam
-                if (beam && beam.stemDirection !== change.direction)
+                if (beam && beam.stemDirection !== change.direction) {
+                    recordMembers(beam, change.direction)
                     beam.stemDirection = change.direction
+                }
                 if (element.stemDirection !== change.direction)
                     element.stemDirection = change.direction
                 if (element.stemDirection !== change.direction ||
@@ -41,6 +43,20 @@ function apply(score, changes) {
         score.endCmd(rollback)
     }
     return changes.length
+}
+
+// Writing a beam's direction, or undoing that, also overwrites its chords
+// without an undo record. Record every chord first, so that undo restores it
+// after the beam. Writing an equal value records nothing, so go through another.
+function recordMembers(beam, direction) {
+    var members = beam.elements
+    for (var i = 0; i < members.length; ++i) {
+        var chord = members[i]
+        if (chord.type !== Element.CHORD) continue
+        if (chord.stemDirection === direction)
+            chord.stemDirection = direction === Direction.AUTO ? Direction.UP : Direction.AUTO
+        chord.stemDirection = direction
+    }
 }
 
 function stickingMatches(element, change) {

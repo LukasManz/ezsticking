@@ -82,7 +82,7 @@ Use **Add → Text → Sticking** for individual R and L letters. Bold, italic, 
 
 ## Tests
 
-The JavaScript tests use Node.js. The five Python scripts launch MuseScore Studio 4.7.8 on macOS with temporary profiles and verify the exported scores. Set the `MSCORE` environment variable to override the executable path.
+The JavaScript tests use Node.js. The Python scripts launch MuseScore Studio 4.7.8 on macOS with temporary profiles. The first five verify exported scores. `regress.py` opens real windows, so it needs an unlocked screen and accessibility permission for the terminal. Set the `MSCORE` environment variable to override the executable path.
 
 ```sh
 node --test tests/*.test.js
@@ -91,6 +91,7 @@ python3 -B tests/dialog.py
 python3 -B tests/drums.py
 python3 -B tests/accents.py
 python3 -B tests/turbo.py
+python3 -B tests/regress.py
 ```
 
 GitHub Actions runs the JavaScript tests on every push and pull request. The Python scripts need MuseScore Studio, so run them locally.
