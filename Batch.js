@@ -81,11 +81,12 @@ function verify(before, rows, changes, after, links) {
     var now = JSON.parse(snapshot(after))
     if (now.length !== old.length) return false
 
-    function matches(i, change) {
+    // MuseScore copies a stem direction to linked chords, but not to their beam.
+    function matches(i, change, copy) {
         var row = after[i]
         if (change.direction !== undefined)
             return row.direction === change.direction &&
-                (row.beamDirection === null || row.beamDirection === change.direction)
+                (copy || row.beamDirection === null || row.beamDirection === change.direction)
         if (change.anchor !== undefined)
             return row.anchor === change.anchor && row.glyph === Direction.AUTO
         return stickingMatches(row.element, change) &&
@@ -110,7 +111,7 @@ function verify(before, rows, changes, after, links) {
         if (planned[i]) {
             if (!matches(i, planned[i])) return false
         } else if (JSON.stringify(now[i]) !== JSON.stringify(old[i])) {
-            if (!links || !(copied[place(i)] || []).some(function(change) { return matches(i, change) })) return false
+            if (!links || !(copied[place(i)] || []).some(function(change) { return matches(i, change, true) })) return false
         }
     }
     return true

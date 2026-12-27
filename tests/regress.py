@@ -29,6 +29,12 @@ HELPERS = """
 function check(ok, name) { if (!ok) throw new Error("check failed: " + name + " | " + issue + notice) }
 function undo() { cmd("action://notation/undo") }
 function redo() { cmd("action://notation/redo") }
+function select(from, to, first, last) {
+    curScore.startCmd("Select range")
+    curScore.selection.selectRange(from, to, first, last)
+    curScore.endCmd()
+    loadScore()
+}
 function chords() {
     var result = []
     for (var s = curScore.firstSegment(); s; s = s.next) {
@@ -88,6 +94,25 @@ CASES = {
         check(preview.changes.length === 3, "counts " + preview.changes.length)
         applyButton.clicked()
         check(showingResult && !graces[0].up && !graces[1].up, "down")
+        """),
+    # MuseScore copies chord directions to a linked staff, but not the beam's.
+    "linkedbeam": (
+        chord() + chord(MID) + chord(MID) + chord(MID) + REST, """
+        curScore.startCmd("Link a staff")
+        curScore.appendLinkedStaff(curScore.staves[0], curScore.parts[0])
+        curScore.endCmd()
+        entireScore.checked = true
+        tabs.currentIndex = 1
+        applyButton.clicked()
+        check(showingResult && notice.indexOf("8 changed") === 0, "both staves up")
+        selectionOnly.checked = true
+        select(0, 1920, 0, 1)
+        for (var button of [down, autoStems]) {
+            button.checked = true
+            applyButton.clicked()
+            check(showingResult && notice.indexOf("4 changed") === 0, "one staff " + direction)
+            check(directions() === String(direction).repeat(4), directions())
+        }
         """),
 }
 
