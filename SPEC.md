@@ -1,8 +1,12 @@
 # EzSticking | MuseScore 4 plugin specification
 
-**Status** — Version 0.5.1 · **Test target** — MuseScore Studio 4.7.8 on macOS
+**Status** — Version 0.6.0 · **Test target** — MuseScore Studio 4.7.8 on macOS
 
 A percussion arranger can restyle every supported sticking in the open score in one operation. The plugin keeps the written hands and rhythms intact. Changing a style takes one choice and one click, with one Undo to restore the original score.
+
+## Turbo sticking
+
+The **Turbo sticking** tab writes native stickings from the keyboard, one key per note. The selected note in the score is the position. Keep no separate cursor. Start needs exactly one selected note in the full score and a matching drum map. R and L write the letter as typed on the main chord, replacing any sticking in that voice, then select the next chord in the same staff and voice. Skip rests and grace notes. Right and Space move on, Left moves back, and Backspace moves back and deletes. Each edit is one undo command and moving adds none. After a letter on the last note, ignore further letters until the user goes back. Typing follows the keyboard focus of the window, so clicking the score pauses it. Repeat the drum map check whenever focus returns. Claim every unmodified key on this tab, since MuseScore's shortcuts are application-wide and R repeats the selection. Undo and redo keys do not reach MuseScore from this window, so pass them on. Ignore key repeat for letters and Backspace.
 
 ## Stem direction
 
@@ -28,7 +32,7 @@ Bold illustrates larger type in this table. The plugin never toggles bold. **Lar
 ## User flow
 
 1. Open a score and run **Plugins → EzSticking**. The window opens with or without a selection.
-2. Default to **Selection** on all tabs. Follow range changes while the window is open and show staff names and measures. Disable Apply without a range unless **Entire score** is chosen. Choose one of the four styles. Show a short example with accent marks above the affected strokes.
+2. Default to **Selection** on the three formatting tabs. Follow range changes while the window is open and show staff names and measures. Disable Apply without a range unless **Entire score** is chosen. Choose one of the four styles. Show a short example with accent marks above the affected strokes.
 3. In the first three modes, enable **Set a common text size** to set all eligible letters to the base size. Otherwise preserve existing sizes. In **Larger accents**, show the base, editable increase and computed total. Accept 1–100 pt in 0.1 pt steps, with at least 0.1 pt of increase and at most 100 pt total. Disable Apply on invalid input.
 4. Before writing, show counts for elements that would change, already match, or would be skipped. Include routine skips for unsupported text and missing chords in the count only. Show reasons for other skips. Disable Apply when nothing would change. Cancel closes without edits.
 5. **Apply** updates the score in a single undoable operation and reports the actual counts. After committing, read the score again and compare every element with the intended edit before reporting success. If the score differs, say the edit was applied, suggest Undo and show counts for the current score. If it cannot be read, say the same and show no counts. On all three tabs, keep the controls available for another Apply. Each batch has its own undo command. The dialog's **Undo** reverses its last Apply, one per click, and refreshes the preview. If the score has changed since that Apply, keep the newer edits and refer the user to Undo in MuseScore. Saving is not a change. If another score or a part is active, change nothing and keep the history. Close leaves applied changes in the score. Leave saving to the user.

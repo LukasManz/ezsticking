@@ -5,22 +5,30 @@ import MuseScore 3.0
 import "Scan.js" as Scan
 import "Styles.js" as Styles
 import "Batch.js" as Batch
+import "Turbo.js" as Turbo
 
 MuseScore {
     id: root
     title: "EzSticking"
-    description: "Style percussion stickings, set stem direction or position accents in a selection or entire score."
-    version: "0.5.1"
+    description: "Style and type percussion stickings, set stem direction or position accents."
+    version: "0.6.0"
     pluginType: "dialog"
     categoryCode: "composing-arranging-tools"
     requiresScore: true
-    width: 460
+    width: 500
     // Keep this constant. MuseScore sizes the window once, when the plugin loads.
     height: 560
 
     property int tab: 0
     readonly property bool stems: tab === 1
     readonly property bool accents: tab === 2
+    readonly property bool turbo: tab === 3
+    readonly property bool typing: turbo && pad.activeFocus
+    // Set after a letter lands on the last note. The next one would replace it.
+    property bool atEnd: false
+    property var turboScore: null
+    property string turboPlace: ""
+    readonly property string selectNote: "Select one note in the score first, then click Start."
     readonly property int anchor: autoAnchor.checked ? 2 : below.checked ? 1 : 0
     onAnchorChanged: notice = ""
     readonly property int direction: autoStems.checked ? Direction.AUTO : down.checked ? Direction.DOWN : Direction.UP
@@ -74,6 +82,7 @@ MuseScore {
     function readScore() {
         if (!curScore) throw new Error("Open a score to use EzSticking.")
         if (Scan.isPart(curScore)) throw new Error("Open the full score to use EzSticking.")
+        if (turbo) return []
         return stems ? Scan.stems(curScore, readScope()) : accents ? Scan.accents(curScore) : Scan.scan(curScore)
     }
 
@@ -247,8 +256,99 @@ MuseScore {
         }
     }
 
+    // Scroll to the selected note and name its place.
+    function showTurbo(note) {
+        curScore.showElementInScore(note)
+        var place = Turbo.position(curScore)
+        var staff = curScore.staves[Math.floor(place.track / 4)]
+        turboPlace = ((staff.part && staff.part.partName) || "Staff " + (Math.floor(place.track / 4) + 1))
+            + ", m. " + Scan.measureNumber(place.segment)
+    }
+
+    function stopTurbo(message) {
+        startButton.forceActiveFocus()
+        notice = message
+    }
+
+    // Runs whenever the pad gains focus, so also on returning from the score,
+    // where the user may have edited the map or switched scores.
+    function startTurbo() {
+        atEnd = false
+        turboScore = curScore
+        mapScore = null
+        loadScore()
+        if (issue || mapWarning) stopTurbo("")
+        else if (!Turbo.position(curScore)) stopTurbo(selectNote)
+        else showTurbo(curScore.selection.elements[0])
+    }
+
+    function undoKey(event) {
+        return !typing ? "" : event.matches(StandardKey.Undo) ? "undo" : event.matches(StandardKey.Redo) ? "redo" : ""
+    }
+
+    // MuseScore registers its shortcuts application-wide, and R repeats the
+    // selection. Claim every key that could edit the score.
+    function claimKey(event) {
+        event.accepted = turbo && (!!undoKey(event)
+            || !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
+    }
+
+    function typeKey(event) {
+        claimKey(event)
+        if (!event.accepted) return
+        var letter = /^[RLrl]$/.test(event.text) ? event.text : ""
+        var erase = event.key === Qt.Key_Backspace
+        // A held key must not run through the score.
+        if (event.isAutoRepeat && (letter || erase)) return
+        try {
+            // The menu bar can switch scores without taking the focus.
+            if (!curScore || !curScore.is(turboScore)) {
+                stopTurbo(selectNote)
+                return
+            }
+            // The score's own undo shortcut does not reach this window.
+            var action = undoKey(event)
+            if (action) {
+                cmd("action://notation/" + action)
+                atEnd = false
+                // Undo selects the note again, unless the edit was not a turbo one.
+                if (Turbo.position(curScore)) showTurbo(curScore.selection.elements[0])
+                return
+            }
+            if (event.key === Qt.Key_Escape) {
+                stopTurbo("")
+                return
+            }
+            var place = Turbo.position(curScore)
+            if (!place) {
+                stopTurbo(selectNote)
+                return
+            }
+            var next = Turbo.step(place, true)
+            // Undo can clear the last sticking again.
+            var ended = atEnd && !next && !!Turbo.stickingAt(place)
+            if (letter) {
+                if (ended) return
+                showTurbo(Turbo.edit(curScore, root, place, letter, next || place))
+                atEnd = !next
+            } else if (event.key === Qt.Key_Left || erase) {
+                var previous = ended ? place : Turbo.step(place, false)
+                atEnd = false
+                if (!previous) return
+                showTurbo(erase ? Turbo.edit(curScore, root, previous, "", previous) : Turbo.move(curScore, previous))
+            } else if ((event.key === Qt.Key_Right || event.key === Qt.Key_Space) && next) {
+                atEnd = false
+                showTurbo(Turbo.move(curScore, next))
+            }
+        } catch (error) {
+            stopTurbo(error.message)
+        }
+    }
+
     Pane {
         anchors.fill: parent
+        // Covers this tab before Start and while paused.
+        Keys.onShortcutOverride: function(event) { root.claimKey(event) }
         padding: 20
         ColumnLayout {
             id: frame
@@ -260,6 +360,7 @@ MuseScore {
                 TabButton { text: "Sticking style" }
                 TabButton { text: "Stem direction" }
                 TabButton { text: "Accent position" }
+                TabButton { text: "Turbo sticking" }
                 onCurrentIndexChanged: {
                     // Each tab reads different rows. Drop the old ones first.
                     root.rows = []
@@ -278,6 +379,7 @@ MuseScore {
                     width: scroller.availableWidth
                     spacing: 12
                     ColumnLayout {
+                        visible: !root.turbo
                         Layout.fillWidth: true
                         spacing: 2
                         RowLayout {
@@ -363,6 +465,74 @@ MuseScore {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
                             text: "Includes accents, marcatos, staccatos, tenutos and their combinations, on grace notes too, with or without stickings. MuseScore keeps staccatos and tenutos close to the note, so they can sit inside the staff. Automatic returns marks to MuseScore's own placement."
+                        }
+                    }
+                    ColumnLayout {
+                        visible: root.turbo
+                        enabled: !root.issue
+                        Layout.fillWidth: true
+                        spacing: 12
+                        Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            text: "Select a note in the score, then click Start. Each letter moves on to the next note, skipping rests."
+                        }
+                        Button {
+                            id: startButton
+                            text: "Start"
+                            highlighted: true
+                            onClicked: pad.forceActiveFocus()
+                        }
+                        Rectangle {
+                            id: pad
+                            Layout.fillWidth: true
+                            implicitHeight: 64
+                            radius: 4
+                            color: "transparent"
+                            border.width: root.typing ? 3 : 1
+                            border.color: root.typing ? palette.highlight : palette.mid
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: padLabel.text
+                            onActiveFocusChanged: if (activeFocus) root.startTurbo()
+                            Keys.onShortcutOverride: function(event) { root.claimKey(event) }
+                            Keys.onPressed: function(event) { root.typeKey(event) }
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: pad.forceActiveFocus()
+                            }
+                            Label {
+                                id: padLabel
+                                anchors.fill: parent
+                                anchors.margins: 8
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                                wrapMode: Text.Wrap
+                                textFormat: Text.PlainText
+                                font.bold: root.typing
+                                text: !root.typing ? "Not typing"
+                                    : root.atEnd ? "Last note reached. Press \u2190 to go back."
+                                    : "Typing: " + root.turboPlace
+                            }
+                        }
+                        GridLayout {
+                            columns: 2
+                            columnSpacing: 16
+                            Repeater {
+                                model: ["R  L", "Write the letter and move on", "Space", "Leave the note blank",
+                                        "\u2190  \u2192", "Move without changing anything",
+                                        "Backspace", "Go back and delete that sticking", "\u2318Z", "Undo", "Esc", "Stop typing"]
+                                delegate: Label {
+                                    required property int index
+                                    required property string modelData
+                                    text: modelData === "\u2318Z" && Qt.platform.os !== "osx" ? "Ctrl+Z" : modelData
+                                    font.bold: index % 2 === 0
+                                }
+                            }
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            text: "Clicking the score pauses typing. Typing on a note that has a sticking replaces it."
                         }
                     }
                     ColumnLayout {
@@ -457,7 +627,7 @@ MuseScore {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 visible: text.length > 0
-                text: root.issue || root.validation || root.notice || (root.needsRange || root.rows.length ? "" :
+                text: root.issue || root.validation || root.notice || (root.turbo || root.needsRange || root.rows.length ? "" :
                     root.stems ? "No stems found." : root.accents ? "No accents, marcatos, staccatos or tenutos found." : "No stickings found. Select a note and choose Add → Text → Sticking.")
                 font.bold: true
             }
@@ -484,18 +654,19 @@ MuseScore {
                 Layout.fillWidth: true
                 Button {
                     id: undoButton
+                    visible: !root.turbo
                     text: "Undo"
                     enabled: root.applied.length > 0
                     onClicked: root.undoApply()
                 }
                 Item { Layout.fillWidth: true }
                 Button {
-                    text: root.hasApplied || root.issue ? "Close" : "Cancel"
+                    text: root.turbo || root.hasApplied || root.issue ? "Close" : "Cancel"
                     onClicked: quit()
                 }
                 Button {
                     id: applyButton
-                    visible: !root.issue
+                    visible: !root.issue && !root.turbo
                     enabled: !!root.preview && root.preview.changes.length > 0
                     text: "Apply"
                     highlighted: true

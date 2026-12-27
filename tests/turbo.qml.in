@@ -1,0 +1,162 @@
+// Injected into the production dialog for CLI tests. There is no window, so
+// focus is simulated and keys go straight to the handler.
+function check(ok, name) {
+    if (!ok)
+        throw new Error("Turbo check failed: " + name + " " + issue + notice + mapWarning)
+}
+
+function press(key, text, options) {
+    var event = Object.assign({ key: key, text: text || "", modifiers: 0, isAutoRepeat: false, accepted: false,
+                                matches: function(standard) { return false } }, options)
+    typeKey(event)
+    return event.accepted
+}
+
+function type(letters) {
+    for (var letter of letters) check(press(0, letter), "claims " + letter)
+}
+
+function hands(track) {
+    var result = ""
+    for (var segment = curScore.firstSegment(); segment; segment = segment.next) {
+        var chord = segment.elementAt(track)
+        if (!chord || chord.type !== Element.CHORD) continue
+        var sticking = Turbo.stickingAt({ segment: segment, track: track })
+        result += sticking ? sticking.text : "."
+    }
+    return result
+}
+
+function selectNote1(note) {
+    curScore.startCmd("Select")
+    curScore.selection.select(note)
+    curScore.endCmd()
+}
+
+function chords(track) {
+    var result = []
+    for (var segment = curScore.firstSegment(); segment; segment = segment.next) {
+        var chord = segment.elementAt(track)
+        if (chord && chord.type === Element.CHORD) result.push(chord)
+    }
+    return result
+}
+
+function testDialog() {
+    tabs.currentIndex = 3
+    check(turbo && !issue && !preview && !applyButton.visible && !undoButton.visible, "tab")
+    startTurbo()
+    check(notice === selectNote, "needs a note")
+    check(!press(0, "r", { modifiers: Qt.ControlModifier }) && !press(0, "z", { modifiers: Qt.MetaModifier }), "leaves shortcuts alone")
+    var linked = curScore.scoreName.split(".")[0] === "linked"
+    if (linked) {
+        curScore.startCmd("Link a staff")
+        curScore.appendLinkedStaff(curScore.staves[0], curScore.parts[0])
+        curScore.endCmd()
+    }
+    var stops = chords(0)
+    check(stops.length === 20 && stops[1].graceNotes.length === 1, "fixture")
+    selectNote1(stops[0].notes[0])
+    startTurbo()
+    check(!notice && !mapWarning && turboPlace === "Drums, m. 1", "start " + turboPlace)
+    if (linked) {
+        type("RL")
+        check(hands(0).indexOf("RL") === 0 && hands(4).indexOf("RL") === 0, "linked staff " + hands(4))
+        press(Qt.Key_Backspace)
+        check(hands(0).indexOf("R.") === 0 && hands(4).indexOf("R.") === 0, "linked delete " + hands(4))
+        console.log("EzSticking passed linked")
+        return
+    }
+
+    type("Rlr")
+    check(hands(0) === "Rlr" + ".".repeat(17) && turboPlace === "Drums, m. 2", "skips the rest and grace note " + hands(0))
+    check(hands(1) === "....", "other voice untouched")
+    press(Qt.Key_Left)
+    press(Qt.Key_Left)
+    check(hands(0).indexOf("Rlr.") === 0, "moving edits nothing")
+    type("L")
+    check(hands(0).indexOf("RLr.") === 0, "replace")
+    press(Qt.Key_Right)
+    press(Qt.Key_Space, " ")
+    type("R")
+    check(hands(0).indexOf("RLr.R.") === 0, "space leaves a blank " + hands(0))
+    press(Qt.Key_Backspace)
+    type("L")
+    check(hands(0).indexOf("RLr.L.") === 0, "backspace and retype")
+    press(0, "R", { isAutoRepeat: true })
+    press(Qt.Key_Backspace, "", { isAutoRepeat: true })
+    press(0, "x")
+    press(0, "5")
+    check(hands(0).indexOf("RLr.L.") === 0, "ignores held and unknown keys")
+    type("RLRLRLRLRLRLRLR")
+    check(atEnd && hands(0) === "RLr.LRLRLRLRLRLRLRLR", "end " + hands(0))
+    type("l")
+    press(Qt.Key_Right)
+    press(Qt.Key_Space, " ")
+    check(atEnd && hands(0).slice(-1) === "R", "never overwrites the last note")
+    press(Qt.Key_Backspace)
+    check(!atEnd && hands(0).slice(-2) === "L.", "backspace at the end deletes the last sticking")
+    type("L")
+    press(Qt.Key_Left)
+    type("R")
+    check(atEnd && hands(0).slice(-2) === "LR", "left at the end stays on the last note")
+
+    selectNote1(stops[0].notes[0])
+    startTurbo()
+    press(Qt.Key_Left)
+    press(Qt.Key_Backspace)
+    check(hands(0)[0] === "R", "nothing before the first note")
+    // A grace note stands for its main chord.
+    selectNote1(stops[1].graceNotes[0].notes[0])
+    startTurbo()
+    type("R")
+    check(hands(0).indexOf("RRr.") === 0, "grace note")
+    selectNote1(chords(1)[0].notes[0])
+    startTurbo()
+    type("LL")
+    check(hands(1) === "LL.." && hands(0).indexOf("RRr.") === 0, "second voice")
+    curScore.startCmd("Clear")
+    curScore.selection.clear()
+    curScore.endCmd()
+    type("R")
+    check(notice === selectNote && hands(1) === "LL..", "lost selection")
+
+    // Replacing a bold, resized sticking leaves a plain letter.
+    var styled = Turbo.stickingAt(Turbo.step({ segment: curScore.firstSegment(), track: 0 }, true))
+    curScore.startCmd("Style a sticking")
+    styled.text = "<b>l</b>"
+    styled.fontSize = 14
+    curScore.endCmd()
+    selectNote1(stops[1].notes[0])
+    startTurbo()
+    press(Qt.Key_Left)
+    type("R")
+    check(!notice && hands(0).indexOf("RRr.") === 0, "styled sticking " + hands(0) + notice)
+
+    // Another score became active without the window losing focus.
+    turboScore = curScore.staves[0]
+    type("L")
+    check(notice === selectNote && hands(0).indexOf("RRr.") === 0, "switched score")
+
+    // A map conflict refuses to start.
+    selectNote1(stops[0].notes[0])
+    curScore.startCmd("Swap the drum map without a layout")
+    try {
+        var map = curScore.parts[0].instrumentAtTick(0).cloneDrumset()
+        map.setLine(38, 1)
+        curScore.replaceDrumset(curScore.parts[0], fraction(0, 1), map)
+        startTurbo()
+        check(mapWarning.indexOf("Customize kit") > 0, "map conflict")
+    } finally {
+        curScore.endCmd(true)
+    }
+    startTurbo()
+    check(!mapWarning && !notice, "restored map")
+    tabs.currentIndex = 0
+    entireScore.checked = true
+    check(!turbo && !issue && rows.length === 21, "other tabs load " + rows.length)
+    var plain = { modifiers: 0, accepted: true }
+    claimKey(plain)
+    check(!plain.accepted, "other tabs claim nothing")
+    console.log("EzSticking passed turbo")
+}
