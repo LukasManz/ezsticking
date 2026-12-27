@@ -10,7 +10,7 @@ MuseScore {
     id: root
     title: "EzSticking"
     description: "Style percussion stickings, set stem direction or position accents in a selection or entire score."
-    version: "0.5.0"
+    version: "0.5.1"
     pluginType: "dialog"
     categoryCode: "composing-arranging-tools"
     requiresScore: true
@@ -38,6 +38,7 @@ MuseScore {
     property string notice: ""
     property string mapWarning: ""
     property var mapDetails: []
+    property var mapScore: null
     property bool hasApplied: false
     property bool showingResult: false
     onNoticeChanged: if (!notice) showingResult = false
@@ -73,11 +74,12 @@ MuseScore {
     function readScore() {
         if (!curScore) throw new Error("Open a score to use EzSticking.")
         if (Scan.isPart(curScore)) throw new Error("Open the full score to use EzSticking.")
-        return stems ? Scan.stems(curScore) : accents ? Scan.accents(curScore) : Scan.scan(curScore)
+        return stems ? Scan.stems(curScore, readScope()) : accents ? Scan.accents(curScore) : Scan.scan(curScore)
     }
 
     // Only warns. Batch.apply repeats the check and blocks the edit.
     function checkMap() {
+        mapScore = curScore
         mapWarning = ""
         mapDetails = []
         try {
@@ -107,14 +109,14 @@ MuseScore {
     }
 
     function refresh(current) {
-        checkMap()
+        issue = ""
         sourceScore = curScore
         scope = readScope()
         snapshot = Batch.snapshot(current)
         // Bind controls to plain values. The host properties lack change
         // signals, and live wrappers may expire before the next preview.
         rows = targets(current).map(function(row) {
-            if (stems) return { beamSpan: row.beamSpan, track: row.track, tick: row.tick,
+            if (stems) return { beamSpan: row.beamSpan, tremoloSpan: row.tremoloSpan, track: row.track, tick: row.tick,
                                 direction: row.direction, beamDirection: row.beamDirection }
             if (accents) return { anchor: row.anchor, glyph: row.glyph, reason: row.reason }
             return { element: { text: row.element.text, fontSize: row.element.fontSize },
@@ -130,7 +132,8 @@ MuseScore {
         id: selectionTimer
         interval: 330
         repeat: true
-        running: !entireScore.checked
+        // An issue can clear once the right score is active again.
+        running: !entireScore.checked || !!root.issue
         onTriggered: {
             try {
                 if (root.changed()) root.loadScore()
@@ -141,16 +144,19 @@ MuseScore {
     }
 
     function loadScore() {
+        // The map check is slow. A new selection cannot change its result.
+        var recheck = mapWarning || !curScore || !mapScore || !curScore.is(mapScore)
         rows = []
         sourceScore = curScore
         scope = null
         notice = ""
         issue = ""
-        mapWarning = ""
+        if (recheck) mapWarning = ""
         try {
             // Keep the range even if the scan fails, or the timer retries forever.
             scope = readScope()
             refresh(readScore())
+            if (recheck) checkMap()
         } catch (error) {
             issue = error.message
         }
@@ -162,6 +168,7 @@ MuseScore {
             var current = readScore()
             if (changed() || snapshot !== Batch.snapshot(current)) {
                 refresh(current)
+                checkMap()
                 showingResult = false
                 notice = "Score or selection changed. Review the updated counts before applying."
                 return
@@ -179,6 +186,7 @@ MuseScore {
             }
             // The edit is committed from here on, whatever the checks find.
             hasApplied = true
+            mapWarning = ""
             notice = ""
             // Re-read the actual markup written by MuseScore. A size edit
             // can add inline tags that the next pass needs to preserve.
@@ -186,7 +194,7 @@ MuseScore {
             var before = snapshot
             try {
                 var after = readScore()
-                verified = Batch.verify(snapshot, current, plan.changes, after)
+                verified = Batch.verify(snapshot, current, plan.changes, after, Scan.linkGroups(curScore))
                 refresh(after)
                 applied = applied.concat([{ score: curScore, tab: tab, before: before, after: snapshot }])
             } catch (error) {
@@ -202,6 +210,8 @@ MuseScore {
                 : "The edit was applied, but the score does not match the preview. "
                     + "Review the score and use Undo if needed. The counts now show the current score."
         } catch (error) {
+            // Reload once another score is active.
+            sourceScore = curScore
             issue = error.message
         }
     }
@@ -209,9 +219,13 @@ MuseScore {
     function undoApply() {
         var entry = applied[applied.length - 1]
         showingResult = false
+        if (!curScore || !curScore.is(entry.score)) {
+            notice = "The last Apply was in another score. Open that score to undo it."
+            return
+        }
         tabs.currentIndex = entry.tab
         try {
-            if (curScore && curScore.is(entry.score) && Batch.snapshot(readScore()) === entry.after) {
+            if (Batch.snapshot(readScore()) === entry.after) {
                 cmd("action://notation/undo")
                 var current = readScore()
                 if (Batch.snapshot(current) === entry.before) {
@@ -286,7 +300,7 @@ MuseScore {
                             textFormat: Text.PlainText
                             visible: !root.issue
                             text: entireScore.checked ? "All staves and voices"
-                                : root.scope ? root.scope.label
+                                : root.scope ? root.scope.label + (root.scope.linked && !root.accents ? " + linked staves" : "")
                                 : "Select measures in the score, or choose Entire score."
                         }
                     }

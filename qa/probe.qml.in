@@ -1,0 +1,202 @@
+// Injected into the production dialog. theScore stands in for curScore so a
+// probe can simulate closing or switching scores.
+property var theScore: null
+property var cmds: []
+// Once saved is true, elements report real ids, as they do after MuseScore saves.
+property bool saved: false
+function snap(rows) {
+    var text = Batch.snapshot(rows), n = 0
+    return saved ? text.replace(/"[/]+P_[/]+P"/g, function() { return '"real_' + (++n) + '"' }) : text
+}
+// A real undo of the last sticking edit, when a probe supplies the old state.
+property var old: null
+function testCmd(a) {
+    cmds = cmds.concat([a])
+    if (!old || a !== "action://notation/undo") return
+    theScore.startCmd("undo"); old.forEach(function(s) { s.e.text = s.t }); theScore.endCmd(); old = null
+}
+function keep() { return Scan.scan(theScore).map(function(r) { return { e: r.element, t: r.element.text } }) }
+function say(what, value) { console.log("QA " + theName + " " + what + " = " + JSON.stringify(value)) }
+property string theName: ""
+function sel(a, b, s, e) {
+    theScore.startCmd("sel"); var ok = theScore.selection.selectRange(a, b, s, e); theScore.endCmd()
+    if (!ok) throw new Error("selectRange failed")
+    selectionTimer.triggered()
+}
+function texts() { return Scan.scan(theScore).map(function(r) { return [r.element.track, r.element.text, r.element.fontSize] }) }
+function time(f) { var t = Date.now(); f(); return Date.now() - t }
+function probe() {
+    theName = theScore.scoreName.split(".")[0]
+    var n = theName, r
+    if (n === "eid") {
+        entireScore.checked = true
+        say("eids before save", Scan.scan(theScore).slice(0, 2).map(function(r) { return r.element.eid }))
+        applyButton.clicked()
+        say("after apply", { notice: notice, undo: undoButton.enabled })
+        // writeScore() blocks in the CLI. See the save case and eid_save.py.
+    } else if (n === "linked") {
+        say("staff2 before", texts())
+        sel(0, 480, 0, 1)
+        say("preview", { label: rangeLabel.text, change: preview.changes.length })
+        applyButton.clicked()
+        say("after", { notice: notice, texts: texts() })
+        tabs.currentIndex = 1
+        applyButton.clicked()
+        say("undo offered", { undo: undoButton.enabled })
+        tabs.currentIndex = 2; say("accents before", { rows: rows.length, label: rangeLabel.text })
+        if (preview && preview.changes.length) applyButton.clicked()
+        say("accents", { notice: notice, anchors: Scan.accents(theScore).map(function(r) { return [r.track, r.tick, r.anchor] }) })
+        say("stems", { notice: notice, dirs: Scan.stems(theScore).map(function(r) { return [r.track, r.tick, r.direction] }) })
+    } else if (n === "tremolo") {
+        var ups = function() { return Scan.stems(theScore).map(function(r) { return [r.tick, r.direction, r.element.up] }) }
+        say("start", ups())
+        tabs.currentIndex = 1
+        entireScore.checked = true; applyButton.clicked(); say("all up", ups())
+        selectionOnly.checked = true
+        down.checked = true
+        var rows0 = Scan.stems(theScore)
+        sel(rows0[1].tick, rows0[1].tick + 480, 0, 1)
+        applyButton.clicked()
+        say("second only down", { notice: notice, ups: ups() })
+        sel(0, rows0[1].tick, 0, 1)
+        applyButton.clicked()
+        say("first only down", { notice: notice, ups: ups() })
+        // Clean case: all up, nothing explicit on chord 2 changes.
+        entireScore.checked = true; Batch.apply(theScore, Styles.planStems(Scan.stems(theScore), Direction.UP).changes)
+        selectionOnly.checked = true
+        // Stem ends relative to its note, in spaces: negative is up.
+        var geo = function() { return Scan.stems(theScore).map(function(r) {
+            var b = r.element.stem.bbox; return [r.tick, r.direction, Math.round(b.y * 10) / 10, Math.round((b.y + b.height) * 10) / 10] }) }
+        say("reset to up", ups()); say("geometry up/up", geo())
+        sel(0, rows0[1].tick, 0, 1); loadScore()
+        applyButton.clicked()
+        say("first only down from up/up", { notice: notice, ups: ups() }); say("geometry", geo())
+        entireScore.checked = true; Batch.apply(theScore, Styles.planStems(Scan.stems(theScore), Direction.UP).changes); selectionOnly.checked = true
+        sel(rows0[1].tick, rows0[1].tick + 480, 0, 1); loadScore(); applyButton.clicked()
+        say("second only down from up/up", { notice: notice }); say("geometry", geo())
+    } else if (n === "hidden") {
+        entireScore.checked = true
+        say("staves shown", [theScore.staves[0].part.show, theScore.staves[1].part.show])
+        for (var t = 0; t < 3; ++t) {
+            tabs.currentIndex = t
+            say("entire rows tab " + t, readScore().map(function(r) { return r.track }))
+        }
+        tabs.currentIndex = 1; down.checked = true; applyButton.clicked(); say("entire stems applied", { notice: notice })
+        var seg = theScore.firstSegment(), c = null
+        for (; seg && !c; seg = seg.next) { var e = seg.elementAt(4); if (e && e.type === Element.CHORD) c = e }
+        say("hidden chord is down", c.stemDirection === Direction.DOWN)
+        say("hidden chord", { stem: !!c.stem, noStem: c.noStem, notes: c.notes.length })
+    } else if (n === "texts") {
+        entireScore.checked = true
+        say("texts", texts())
+        say("plan", { change: preview.changes.length, same: preview.unchanged, skip: preview.skipped, reasons: preview.reasons, shown: previewLabel.text })
+        modeChoices.itemAt(1).clicked(); applyButton.clicked()
+        say("lowercase", { notice: notice, texts: texts().map(function(x) { return x[1] }) })
+        modeChoices.itemAt(3).clicked(); applyButton.clicked()
+        say("larger", { notice: notice, texts: texts() })
+        extraField.text = "2.5"; applyButton.clicked()
+        say("larger again", { notice: notice, texts: texts().map(function(x) { return x[1] }) })
+        say("second pass changes", preview.changes.length)
+        var rowsT = Scan.scan(theScore)
+        theScore.startCmd("bold"); rowsT[0].element.fontStyle = 1; theScore.endCmd()
+        say("fontStyle=bold gives", rowsT[0].element.text)
+        theScore.startCmd("face"); rowsT[5].element.fontFace = "FreeSans"; theScore.endCmd()
+        say("fontFace gives", rowsT[5].element.text)
+        loadScore()
+        say("plan after formatting", { change: preview.changes.length, skip: preview.skipped, shown: previewLabel.text })
+    } else if (n === "pickup") {
+        for (var i = 0; i < 3; ++i) { sel(i ? 480 + (i - 1) * 1920 : 0, 480 + i * 1920, 0, 1); say("label " + i, rangeLabel.text) }
+    } else if (n === "grace") {
+        entireScore.checked = true
+        for (t = 0; t < 3; ++t) { tabs.currentIndex = t; if (preview && preview.changes.length) applyButton.clicked(); say("tab " + t, { notice: notice, issue: issue, rows: rows.length }) }
+        selectionOnly.checked = true; tabs.currentIndex = 1; down.checked = true
+        sel(480, 960, 0, 1); say("beat 2", { rows: rows.length, change: preview.changes.length, skip: preview.skipped, reasons: preview.reasons })
+        applyButton.clicked(); say("beat 2 applied", { notice: notice })
+    } else if (n === "rests") {
+        entireScore.checked = true
+        for (t = 0; t < 3; ++t) { tabs.currentIndex = t; say("tab " + t, { rows: rows.length, issue: issue, apply: applyButton.enabled }) }
+    } else if (n === "issue") {
+        var full = theScore
+        entireScore.checked = true
+        applyButton.clicked()
+        say("applied", { notice: notice, undo: undoButton.enabled })
+        // The score is closed (or another app tab is active) while Apply is pressed.
+        modeChoices.itemAt(1).clicked()
+        theScore = null
+        applyButton.clicked()
+        say("apply with no score", { issue: issue, undo: undoButton.enabled })
+        theScore = full
+        say("score back, timer", { running: selectionTimer.running, issue: issue, applyVisible: applyButton.visible })
+        // Undo now runs against the unchanged score; simulate a working undo.
+        var before = applied[0].before
+        var fakeUndo = Batch.snapshot(readScore()) === applied[0].after
+        say("undo precheck passes", fakeUndo)
+        loadScore(); say("manual reload clears", { issue: issue })
+        theScore = null
+        undoButton.clicked()
+        theScore = full
+        loadScore()
+        say("undo pressed while score absent, then back", { notice: notice, undoEnabled: undoButton.enabled, entries: applied.length, hasApplied: hasApplied })
+    } else if (n === "beams") {
+        tabs.currentIndex = 1
+        sel(0, 1920, 0, 1); applyButton.clicked(); say("both voices up", { notice: notice })
+        down.checked = true; applyButton.clicked(); say("both voices down", { notice: notice })
+        sel(0, 480, 0, 1); say("cut", { change: preview.changes.length, skip: preview.skipped, reasons: preview.reasons })
+    } else if (n === "tabs") {
+        // A linked part or another score is active when Undo is pressed.
+        entireScore.checked = true
+        applyButton.clicked(); modeChoices.itemAt(1).clicked(); applyButton.clicked()
+        say("two applies", { entries: applied.length })
+        var mine = theScore
+        // Same object API, different identity: what is() returns for any other score.
+        applied = applied.map(function(e) { return { score: mine.staves[0], tab: e.tab, before: e.before, after: e.after } })
+        undoButton.clicked()
+        say("undo while another score is active", { notice: notice, entries: applied.length, cmds: cmds })
+        // An unscannable tab must not leave an old result or edit anything.
+        tabs.currentIndex = 1; extraField.text = "abc"; say("invalid hidden size on stems tab", { validation: validation, apply: applyButton.enabled })
+        tabs.currentIndex = 0; modeChoices.itemAt(3).clicked(); say("invalid size back on tab 0", { validation: validation, apply: applyButton.enabled })
+        for (var k = 0; k < 200; ++k) tabs.currentIndex = k % 3
+        for (k = 0; k < 20; ++k) applyButton.clicked()
+        say("200 tab switches, 20 clicks", { issue: issue, entries: applied.length, notice: notice })
+    } else if (n === "odd") {
+        say("excerpts readable", { type: typeof theScore.excerpts, length: theScore.excerpts.length })
+        tabs.currentIndex = 1; down.checked = true
+        var spans = Scan.stems(theScore).map(function(r) { return [r.tick, r.track, r.beamSpan ? r.beamSpan.length : 0] })
+        say("rows tick/track/beam", spans)
+        sel(0, 1920, 0, 1); say("bar 1", { change: preview.changes.length, skip: preview.skipped, reasons: preview.reasons })
+        if (applyButton.enabled) { applyButton.clicked(); say("bar 1 applied", { notice: notice }) }
+        sel(0, 1920, 1, 2); say("lower staff only, holds the moved notes", { change: preview ? preview.changes.length : null, rows: rows.length })
+        entireScore.checked = true; if (applyButton.enabled) applyButton.clicked(); say("entire", { notice: notice, issue: issue })
+    } else if (n === "save") {
+        entireScore.checked = true
+        // Control: the same steps without a save undo correctly.
+        old = keep(); applyButton.clicked(); undoButton.clicked()
+        say("undo without save", { notice: notice, cmds: cmds.length, texts: texts().map(function(x) { return x[1] }).join("") })
+        old = keep(); cmds = []; applyButton.clicked(); saved = true; undoButton.clicked()
+        say("undo after save", { notice: notice, cmds: cmds.length, undo: undoButton.enabled, texts: texts().map(function(x) { return x[1] }).join("") })
+        // Stuck issue: a failed Apply, the score returns, then a successful Undo.
+        saved = false; loadScore(); modeChoices.itemAt(1).clicked()
+        old = keep(); applyButton.clicked(); modeChoices.itemAt(0).clicked()
+        var full2 = theScore; theScore = null; applyButton.clicked(); theScore = full2
+        undoButton.clicked()
+        say("undo with stuck issue", { notice: notice, issue: issue, applyVisible: applyButton.visible })
+    } else if (n.indexOf("big") === 0) {
+        r = {}
+        r.scan = time(function() { Scan.scan(theScore) })
+        r.stems = time(function() { Scan.stems(theScore) })
+        r.accents = time(function() { Scan.accents(theScore) })
+        r.maps = time(function() { Batch.checkDrumMaps(theScore) })
+        sel(0, 1920, 0, 1)
+        r.scope = time(function() { readScope() })
+        r.reload = []
+        for (t = 0; t < 3; ++t) { tabs.currentIndex = t; r.reload.push(time(function() { loadScore() })) }
+        tabs.currentIndex = 0
+        r.applyOneBar = time(function() { applyButton.clicked() }); r.notice1 = notice
+        entireScore.checked = true
+        r.applyAll = time(function() { applyButton.clicked() }); r.noticeAll = notice
+        r.count = rows.length
+        tabs.currentIndex = 1
+        r.applyStemsAll = time(function() { applyButton.clicked() }); r.noticeStems = notice
+        say("ms", r)
+    }
+}

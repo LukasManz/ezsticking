@@ -47,8 +47,9 @@ function stickingMatches(element, change) {
     var actual = element.text
     if (typeof actual !== "string") return false
     if (change.size === null) return actual === change.text
-    // Resizing can materialize an inline size tag immediately.
-    actual = actual.replace(/^<font size="([0-9.]+)"\s*\/>/, function(tag, size) {
+    // Resizing can materialize an inline size tag immediately, inside any
+    // other formatting.
+    actual = actual.replace(/<font size="([0-9.]+)"\s*\/>/, function(tag, size) {
         return Math.abs(Number(size) - change.size) <= 0.001 ? "" : tag
     })
     return actual === change.text && Math.abs(element.fontSize - change.size) <= 0.001
@@ -56,43 +57,58 @@ function stickingMatches(element, change) {
 
 // Compare a fresh scan with the edit, since layout inside endCmd can still
 // alter it. Before is the snapshot taken before writing, rows the scan that
-// produced the changes. Rows without a change must be exactly as they were.
-function verify(before, rows, changes, after) {
+// produced the changes. Rows without a change must be exactly as they were,
+// unless they copy a change at the same place on a linked staff. Links holds
+// one group number per staff.
+function verify(before, rows, changes, after, links) {
     var old = JSON.parse(before)
     var now = JSON.parse(snapshot(after))
     if (now.length !== old.length) return false
+
+    function matches(i, change) {
+        var row = after[i]
+        if (change.direction !== undefined)
+            return row.direction === change.direction &&
+                (row.beamDirection === null || row.beamDirection === change.direction)
+        if (change.anchor !== undefined)
+            return row.anchor === change.anchor && row.glyph === Direction.AUTO
+        return stickingMatches(row.element, change) &&
+            // An inline tag in the text already states the size.
+            (change.size !== null || change.text.indexOf("<font size=") >= 0 || now[i][3] === old[i][3])
+    }
+    function place(i) {
+        return [links[Math.floor(now[i][1] / 4)], now[i][0], now[i][1] % 4].join()
+    }
+
+    var planned = []
+    var copied = {}
     var next = 0
     for (var i = 0; i < now.length; ++i) {
-        var change = changes[next]
-        if (!change || change.element !== rows[i].element) {
-            if (JSON.stringify(now[i]) !== JSON.stringify(old[i])) return false
-            continue
-        }
-        ++next
-        var row = after[i]
-        for (var k = 0; k < 3; ++k)
-            if (now[i][k] !== old[i][k]) return false
-        if (change.direction !== undefined) {
-            if (row.direction !== change.direction ||
-                    (row.beamDirection !== null && row.beamDirection !== change.direction)) return false
-        } else if (change.anchor !== undefined) {
-            if (row.anchor !== change.anchor || row.glyph !== Direction.AUTO) return false
-        } else if (!stickingMatches(row.element, change) ||
-                // An inline tag in the text already states the size.
-                (change.size === null && change.text.indexOf("<font") < 0 && now[i][4] !== old[i][4]))
-            return false
+        if (now[i][0] !== old[i][0] || now[i][1] !== old[i][1]) return false
+        if (next >= changes.length || changes[next].element !== rows[i].element) continue
+        planned[i] = changes[next++]
+        if (links) copied[place(i)] = (copied[place(i)] || []).concat([planned[i]])
     }
-    return next === changes.length
+    if (next !== changes.length) return false
+    for (i = 0; i < now.length; ++i) {
+        if (planned[i]) {
+            if (!matches(i, planned[i])) return false
+        } else if (JSON.stringify(now[i]) !== JSON.stringify(old[i])) {
+            if (!links || !(copied[place(i)] || []).some(function(change) { return matches(i, change) })) return false
+        }
+    }
+    return true
 }
 
 // Snapshot values, since MuseScore's element wrappers reflect live edits.
+// Leave out eid: saving assigns it, which is not an edit.
 function snapshot(rows) {
     return JSON.stringify(rows.map(function(row) {
         if (row.direction !== undefined)
-            return [row.element.eid, row.tick, row.element.track, row.direction, row.beamDirection]
+            return [row.tick, row.element.track, row.direction, row.beamDirection]
         if (row.anchor !== undefined)
-            return [row.element.eid, row.tick, row.element.track, row.anchor, row.glyph, row.reason]
-        return [row.element.eid, row.tick, row.element.track, row.element.text,
+            return [row.tick, row.element.track, row.anchor, row.glyph, row.reason]
+        return [row.tick, row.element.track, row.element.text,
                 row.element.fontSize, row.accent, row.marcato, row.reason]
     }))
 }
