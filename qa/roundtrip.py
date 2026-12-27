@@ -78,7 +78,10 @@ def main(first=1, count=12):
                 a, b = strip(edit, False), strip(twice, False)
                 at = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
                 same = strip(control, False) == strip(plain, False)
-                problems.append(f"reopening changes the file (unedited copy {'does not' if same else 'does too'}): {a[at - 200:at + 80]} | {b[at - 80:at + 80]}")
+                if same:
+                    problems.append(f"reopening changes the file: {a[at - 200:at + 80]} | {b[at - 80:at + 80]}")
+                else:
+                    print(f"seed {seed}: MuseScore changes even the unedited copy on reopening")
             if strip(edit, True) != strip(control, True):
                 a, b = strip(edit, True), strip(control, True)
                 at = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))

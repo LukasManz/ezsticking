@@ -23,15 +23,18 @@ def patch(qml):
     return qml.replace("    onRun: {", "    property var stemUp: null\n    property var markAbove: null\n    onRun: {", 1)
 
 
-def one(home, seed, steps):
+def one(home, seed, steps, retry=True):
     # MuseScore reads a folder of .mscx files as one project, so never share one.
     path = Path(home) / str(seed) / f"seed{seed}.mscx"
-    path.parent.mkdir()
+    path.parent.mkdir(exist_ok=True)
     path.write_text(randscore.make(seed))
     try:
         with Gui(path, patch=patch) as g:
             g.js((ROOT / "qa/fuzz.js").read_text())
             return seed, g.js(f"return qa.run({seed}, {steps}) + qa.turbo({seed}, {steps})", 90), ""
+    except TimeoutError as error:
+        # MuseScore's own menus can stay empty when several copies start.
+        return one(home, seed, steps, False) if retry and "plugin menu" in str(error) else (seed, 0, f"Timeout {error}")
     except Exception as error:
         return seed, 0, f"{type(error).__name__} {error}"
 

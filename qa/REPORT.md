@@ -13,7 +13,7 @@ Next steps: the untested list below, then the decisions.
 Baseline before any change: 126 Node tests and all five MuseScore suites passed.
 
 ## Fixed and verified
-Each fix has its own commit and a case in `tests/regress.py`. Each case failed before its fix and passes now.
+Each fix has its own commit. Fixes 1-9 have cases in `tests/regress.py` that failed before the fix and pass now. Fixes 10 and 11 depend on how MuseScore regroups beams, so they are covered by a Node test in `tests/batch.test.js` and by fuzz seed 510, which failed before and passes now.
 
 | # | Severity | Problem | Test |
 | --- | --- | --- | --- |
@@ -26,6 +26,8 @@ Each fix has its own commit and a case in `tests/regress.py`. Each case failed b
 | 7 | Low | After undo and redo of the last letter in Turbo, the next letter overwrote it. | `turboredo` |
 | 8 | Low | A beam joined to nothing before it always ended in "does not match the preview", and Apply never settled. | `openbeam`, `gracebeam`, `voicebeam` |
 | 9 | Low | With linked staves, a correct stem change could end in "does not match the preview". | `linkedbeam`, `linkedagree` |
+| 10 | Low | A correct stem change ended in "does not match the preview" when MuseScore's layout beamed a neighbouring note differently. | Node test, seed 510 |
+| 11 | Low | The dialog's Undo refused for the same reason. | Node test, seed 510 |
 
 `gracebeam` and `voicebeam` cover two mistakes in my first version of fix 8, both corrected.
 
@@ -34,7 +36,17 @@ One behaviour is new: fix 2 adds a skip reason, "Beam crosses staves". README an
 ## Test evidence
 | Test | Result |
 | --- | --- |
-@EVIDENCE@
+| Node tests, after the last source change | 122 of 122, plus 6 of 6 in `qa/edge.test.js` |
+| MuseScore suites and `tests/regress.py`, after the last source change | All passed |
+| Fuzz, seeds 300-335, 400-419 and 500-523 | 3,450 edits. Found fixes 10 and 11. Three hits in 400-419 were MuseScore's own relayout: the checker was corrected and the reruns passed. Seed 522 is explained below. Seed 502 did not start and was not tested. |
+| Fuzz after the last source change, seeds 600-623 | 812 edits, no problems. Seed 616 did not start and was not tested. |
+| Fuzz after the last source change, seeds 700-725 | 911 edits, no problems |
+| Fuzz after the last source change, seeds 800-817, longer runs | 1,437 edits, no problems |
+| Final run of all suites and fuzz seed 510, before the last commit | All passed |
+| Round trip, seeds 1-60, 1000-1059 and 3000-3059 | No problems. Seeds 1000-1059 ran before pitched parts were added to the generator. |
+| Round trip, seeds 2000-2059 | 59 passed. Seed 2046 changes on reopening, but so does its unedited copy, so this is MuseScore's own behaviour. |
+
+The three fuzz rounds after the last source change found nothing new, so testing stopped there.
 
 Passed in a real window: Apply and Undo during text editing, note entry and playback; deleting the edited measures; closing the score with the dialog open; opening the plugin again; continuous view; multi-measure rests; invisible notes; an instrument change with a second drum map; real fast typing, arrows, Backspace, Command-Z and Shift-Command-Z in Turbo; Command-S while typing; one real click on Apply with a stale and with a disabled button.
 
@@ -46,6 +58,7 @@ Speed on 32,000 chords, median of 3: applying stems 1.77 s before and 1.90 s now
 - **Beams on linked staves.** MuseScore copies chord directions to a linked staff, but not the direction of a beam. Beamed stems on the copy can stay as they were.
 - **A single note joined to nothing before it** can keep its old stem side until the next full layout. MuseScore's own Flip command (X) does the same.
 - **A beam over a barline** can lose its last note until the next full layout, after an edit earlier in the score (fuzz seed 20). The plugin does not write to that note. Not compared with a native edit.
+- **A beam in a second voice of a pitched part, joined to nothing before it,** can refuse a direction. The "does not match the preview" message is then correct (fuzz seed 522).
 
 ## Your decisions, not changed
 - **Turbo after switching apps.** On the last note, coming back to the window ends the protection, so the next letter replaces the last one. The dialog cannot tell this from clicking that note on purpose to replace it.
@@ -54,7 +67,7 @@ Speed on 32,000 chords, median of 3: applying stems 1.77 s before and 1.90 s now
 - **Version number.** Still 0.6.0. Raise it before releasing.
 
 ## Not tested
-- A real linked part. The Parts window did not open from the script while the dialog was open. Parts are only covered by simulated tests.
+- A real linked part. The Parts window did not open from the script, with or without the dialog. Parts are only covered by simulated tests.
 - Switching between two open scores. MuseScore opens each score in its own process here.
 - Undo after an autosave. A normal save passed.
 - Loading a `.drm` file through Customize kit.
