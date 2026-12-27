@@ -28,7 +28,7 @@ def one(home, seed, steps):
     try:
         with Gui(path, patch=patch) as g:
             g.js((ROOT / "qa/fuzz.js").read_text())
-            return seed, g.js(f"return qa.run({seed}, {steps})", 60), ""
+            return seed, g.js(f"return qa.run({seed}, {steps}) + qa.turbo({seed}, {steps})", 90), ""
     except Exception as error:
         return seed, 0, f"{type(error).__name__} {error}"
 
@@ -41,7 +41,7 @@ def main(first=1, count=12, steps=60):
             if error:
                 failed.append(seed)
                 print(f"seed {seed}: {error[:1700]}\n", flush=True)
-    print(f"{count} scores, {applies} verified applies, failed seeds: {failed or 'none'}, {time.time() - begin:.0f} s")
+    print(f"{count} scores, {applies} verified edits, failed seeds: {failed or 'none'}, {time.time() - begin:.0f} s")
     return bool(failed)
 
 

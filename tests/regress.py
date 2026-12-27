@@ -147,6 +147,24 @@ CASES = {
         undoButton.clicked()
         check(notice === "Last Apply undone." && sizes() === "r10 l10", "second dialog undo " + sizes())
         """, True),
+    # Turbo sticking on notes that already have two stickings each.
+    "turbotwo": (
+        (sticking("R") + sticking("L") + chord(kind="quarter")) * 2 + REST, """
+        function letters() { return Scan.scan(curScore).map(function(r) { return r.tick + r.element.text }).join(" ") }
+        tabs.currentIndex = 3
+        curScore.startCmd("Click a note")
+        curScore.selection.select(chords()[0].notes[0])
+        curScore.endCmd()
+        startTurbo()
+        typeKey({ key: 0, text: "r", modifiers: 0, isAutoRepeat: false, matches: function() { return false } })
+        check(!notice && letters() === "0r 480R 480L", "letter " + letters())
+        typeKey({ key: 0, text: "l", modifiers: 0, isAutoRepeat: false, matches: function() { return false } })
+        undo()
+        check(letters() === "0r 480R 480L", "undo " + letters())
+        atEnd = true
+        typeKey({ key: Qt.Key_Backspace, text: "", modifiers: 0, isAutoRepeat: false, matches: function() { return false } })
+        check(!notice && letters() === "0r", "backspace " + letters())
+        """),
 }
 
 

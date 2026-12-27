@@ -139,7 +139,11 @@ end timeout'''], capture_output=True, text=True, check=True, timeout=15).stdout.
     def open_plugin(self):
         item = ("Plugins", "Composing/arranging tools", "EzSticking")
         self.wait(lambda: self.menu(*item) or True, 20, "plugin menu")  # Fills in after the score opens.
-        self.wait(lambda: "EzSticking" in self.windows(), 20, "plugin window")
+        try:
+            self.wait(lambda: "EzSticking" in self.windows(), 4, "plugin window")
+        except TimeoutError:  # Rare, when several MuseScores start at once.
+            self.menu(*item)
+            self.wait(lambda: "EzSticking" in self.windows(), 10, "plugin window")
         if self.bridge:
             try:
                 self.js("return 1", 5)

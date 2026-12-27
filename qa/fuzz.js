@@ -153,4 +153,86 @@ qa.run = function(seed, steps) {
     if (stack.length) qa.same(stack[0][0], qa.state(), "unwind")
     return count
 }
+// Random keys on the Turbo tab, against a model of the letters per note.
+qa.turbo = function(seed, steps) {
+    var x = seed * 104729 + 7
+    qa.rnd = function() { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648 }
+    qa.history = []
+    tabs.currentIndex = 3
+    var stack = [], pos = 0, edits = 0, places = [], at = 0, end = false
+    // Undo keys need real focus, so they are sent as commands here.
+    function press(key, text) {
+        typeKey({ key: key, text: text || "", modifiers: 0, isAutoRepeat: false, accepted: false,
+                  matches: function() { return false } })
+    }
+    function here() {
+        var p = Turbo.position(curScore)
+        return p ? places.findIndex(function(q) { return q[0] === p.segment.tick && q[1] === p.track }) : -1
+    }
+    function start() {
+        var notes = []
+        for (var s = curScore.firstSegment(); s; s = s.next) for (var t = 0; t < curScore.ntracks; ++t) {
+            var c = s.elementAt(t), st = curScore.staves[t >> 2]
+            if (c && c.type === Element.CHORD && st.show && st.part.show) notes.push([c, t])
+        }
+        if (!notes.length) return false
+        var pick = qa.pick(notes), track = pick[1]
+        places = []
+        for (s = curScore.firstSegment(); s; s = s.next) { c = s.elementAt(track); if (c && c.type === Element.CHORD) places.push([s.tick, track]) }
+        curScore.startCmd("click"); curScore.selection.select(qa.pick(Array.from(pick[0].notes))); curScore.endCmd()
+        startTurbo()
+        at = here(); end = false
+        if (notice || at < 0) qa.fail("turbo start " + notice, at)
+        return true
+    }
+    if (!start()) return 0
+    for (var n = 0; n < steps; ++n) {
+        var kind = qa.rnd(), old = qa.state(), want = JSON.parse(JSON.stringify(old)), next = at, edited = false, was = end
+        var linked = qa.groups()
+        function twin(s) { return places[at] && s.track % 4 === places[at][1] % 4 && linked[s.track >> 2] === linked[places[at][1] >> 2] }
+        function write(i, letter) { // Expected letters at a place and its linked copies.
+            var tick = places[i][0], seen = {}
+            want.sticks = want.sticks.filter(function(s) {
+                if (s.tick !== tick || !twin(s)) return true
+                if (!letter || seen[s.track]) return false
+                return seen[s.track] = true
+            })
+            want.sticks.forEach(function(s) { if (s.tick === tick && twin(s)) s.text = letter })
+            return !!Object.keys(seen).length || !letter
+        }
+        var fresh = false
+        if (kind < .5) {
+            var letter = qa.pick(["R", "L", "r", "l"])
+            qa.history.push(letter)
+            if (!(end && at === places.length - 1 && old.sticks.some(function(s) { return s.tick === places[at][0] && s.track === places[at][1] }))) {
+                fresh = !write(at, letter); edited = true
+                end = at === places.length - 1
+                next = Math.min(at + 1, places.length - 1)
+            }
+            press(0, letter)
+        } else if (kind < .62) { qa.history.push("back"); if (end) { write(at, ""); edited = true } else if (at) { write(at - 1, ""); next = at - 1; edited = true } end = false; press(Qt.Key_Backspace) }
+        else if (kind < .7) { qa.history.push("left"); if (!end) next = Math.max(0, at - 1); end = false; press(Qt.Key_Left) }
+        else if (kind < .78) { qa.history.push("right"); if (at < places.length - 1) { ++next; end = false } press(Qt.Key_Right) }
+        else if (kind < .88 && pos) { qa.history.push("undo"); cmd("action://notation/undo"); --pos; qa.same(stack[pos][0], qa.state(), "turbo undo"); start(); continue }
+        else if (kind < .94 && pos < stack.length) { qa.history.push("redo"); cmd("action://notation/redo"); qa.same(stack[pos][1], qa.state(), "turbo redo"); ++pos; start(); continue }
+        else { qa.history.push("click"); start(); continue }
+        var now = qa.state()
+        if (notice) qa.fail("turbo stopped: " + notice, [places[at], old.sticks.filter(function(s) { return s.tick === places[at][0] })])
+        if (here() !== next) qa.fail("turbo position", [at, next, here(), places.length])
+        var plain = function(s) { return s.map(function(x) { return [x.tick, x.track, x.text].join() }).sort() }
+        if (fresh) { // A new sticking, on every linked staff.
+            var added = now.sticks.filter(function(s) { return s.tick === places[at][0] && twin(s) })
+            if (!added.length || added.some(function(s) { return s.text !== letter })) qa.fail("turbo new letter", [letter, added])
+            now = { chords: now.chords, sticks: now.sticks.filter(function(s) { return added.indexOf(s) < 0 }) }
+        }
+        if (JSON.stringify(plain(now.sticks)) !== JSON.stringify(plain(want.sticks))) qa.fail("turbo letters", [places[at], plain(now.sticks).filter(function(s) { return plain(want.sticks).indexOf(s) < 0 }), plain(want.sticks).filter(function(s) { return plain(now.sticks).indexOf(s) < 0 })])
+        qa.same({ chords: old.chords, sticks: [] }, { chords: now.chords, sticks: [] }, "turbo music")
+        var full = qa.state()
+        if (JSON.stringify(full.sticks) !== JSON.stringify(old.sticks)) { stack.length = pos; stack.push([old, full]); ++pos; ++edits }
+        at = next
+    }
+    while (pos) { cmd("action://notation/undo"); --pos }
+    if (stack.length) qa.same(stack[0][0], qa.state(), "turbo unwind")
+    return edits
+}
 return "ready"
