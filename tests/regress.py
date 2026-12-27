@@ -23,6 +23,8 @@ def stem(direction):
 
 MID = "<BeamMode>mid</BeamMode>"
 REST = "<Rest><durationType>half</durationType></Rest>"
+GRACE = "<Chord><grace16/><durationType>16th</durationType><Note><pitch>38</pitch><tpc>16</tpc></Note></Chord>"
+
 HELPERS = """
 function check(ok, name) { if (!ok) throw new Error("check failed: " + name + " | " + issue + notice) }
 function undo() { cmd("action://notation/undo") }
@@ -71,6 +73,21 @@ CASES = {
         autoStems.checked = true
         applyButton.clicked()
         check(showingResult && directions() === "0000", "automatic " + directions())
+        """),
+    # Beamed grace notes only follow their beam, never their chords.
+    "gracebeam": (
+        GRACE + GRACE + chord(kind="half") + REST, """
+        var graces = Array.from(chords()[0].graceNotes)
+        curScore.startCmd("Set the chords, not the beam")
+        graces.forEach(function(c) { c.stemDirection = Direction.DOWN })
+        curScore.endCmd()
+        check(graces[0].beam && graces[0].up, "start")
+        entireScore.checked = true
+        tabs.currentIndex = 1
+        down.checked = true
+        check(preview.changes.length === 3, "counts " + preview.changes.length)
+        applyButton.clicked()
+        check(showingResult && !graces[0].up && !graces[1].up, "down")
         """),
 }
 
