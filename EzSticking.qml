@@ -171,6 +171,25 @@ MuseScore {
         }
     }
 
+    // The click that brings this window back can be on Apply, which must still
+    // ask for a review. Let that click finish first.
+    Timer {
+        id: returnTimer
+        interval: 330
+        onTriggered: applyButton.down ? restart() : root.returned()
+    }
+
+    // Edits in the score, like undo or loading a drum map, send no signal.
+    // Check for them when the user comes back to this window.
+    function returned() {
+        if (turbo) return
+        try {
+            if (issue || mapWarning || changed() || snapshot !== Batch.snapshot(readScore())) loadScore()
+        } catch (error) {
+            issue = error.message
+        }
+    }
+
     function applyStyle() {
         if (!preview || !preview.changes.length) return
         try {
@@ -347,6 +366,8 @@ MuseScore {
 
     Pane {
         anchors.fill: parent
+        focus: true
+        onActiveFocusChanged: if (activeFocus && root.sourceScore) returnTimer.restart()
         // Covers this tab before Start and while paused.
         Keys.onShortcutOverride: function(event) { root.claimKey(event) }
         padding: 20

@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 import sys
 import tempfile
+import time
 
 from window import Gui
 
@@ -51,6 +52,7 @@ def stale(gui):
     gui.raise_("stalepreview")
     gui.js('cmd("action://notation/undo")')
     gui.raise_("EzSticking")
+    time.sleep(0.6)
     gui.js(HELPERS + CHECK_STALE % (1, "true"))
 
 
@@ -217,6 +219,8 @@ CASES = {
         applyButton.clicked()
         check(showingResult && notice.indexOf("2 changed") === 0 && directions() === "000011", directions())
         """, "grand"),
+    # The preview follows edits made in the score while the dialog is open.
+    "stalepreview": (sticking("r") + chord(kind="half") + sticking("L") + chord(kind="half"), stale),
 }
 
 
