@@ -207,6 +207,16 @@ CASES = {
         applyButton.clicked()
         check(showingResult && !chords()[0].up, "down")
         """, "pitched"),
+    # MuseScore refuses a direction for a beam between two staves.
+    "crossbeam": (
+        chord() + chord("<staffMove>1</staffMove>" + MID) + chord(MID) + chord(MID) + chord(kind="quarter") * 2, """
+        entireScore.checked = true
+        tabs.currentIndex = 1
+        check(preview.changes.length === 2 && preview.skipped === 4, "preview")
+        check(previewLabel.text.indexOf("4 × Beam crosses staves") > 0, previewLabel.text)
+        applyButton.clicked()
+        check(showingResult && notice.indexOf("2 changed") === 0 && directions() === "000011", directions())
+        """, "grand"),
 }
 
 

@@ -41,7 +41,7 @@ The three formatting tabs use the same range, including all voices and partial m
 
 Open the full score and choose **Plugins → EzSticking → Stem direction**. Choose **Stems up**, **Stems down** or **Automatic (MuseScore default)**, review the count and click **Apply**. One Undo restores the previous directions.
 
-This tab works even without stickings and leaves all text alone. It counts one stem per chord, including grace notes and beamed notes. Rests and stemless chords are excluded. If a beam crosses the selection boundary, the preview counts its selected stems as skipped. Select the whole beam to change it. The two chords of a two-note tremolo share a stem side, so select both to change them. **Stems up** and **Stems down** make automatic directions explicit, even when a stem already points the chosen way. **Automatic** clears explicit stem and beam directions, including ones set by hand, so MuseScore decides again.
+This tab works even without stickings and leaves all text alone. It counts one stem per chord, including grace notes and beamed notes. Rests and stemless chords are excluded. If a beam crosses the selection boundary, the preview counts its selected stems as skipped. Select the whole beam to change it. The two chords of a two-note tremolo share a stem side, so select both to change them. Beams between two staves are always skipped. **Stems up** and **Stems down** make automatic directions explicit, even when a stem already points the chosen way. **Automatic** clears explicit stem and beam directions, including ones set by hand, so MuseScore decides again.
 
 ## Put accents and other articulations above or below the staff
 

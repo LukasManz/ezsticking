@@ -126,7 +126,7 @@ MuseScore {
         // signals, and live wrappers may expire before the next preview.
         rows = targets(current).map(function(row) {
             if (stems) return { beamSpan: row.beamSpan, tremoloSpan: row.tremoloSpan, track: row.track, tick: row.tick,
-                                direction: row.direction, beamDirection: row.beamDirection }
+                                direction: row.direction, beamDirection: row.beamDirection, crossStaff: row.crossStaff }
             if (accents) return { anchor: row.anchor, glyph: row.glyph, reason: row.reason }
             return { element: { text: row.element.text, fontSize: row.element.fontSize },
                      accent: row.accent, marcato: row.marcato, reason: row.reason }

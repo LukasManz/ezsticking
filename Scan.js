@@ -205,15 +205,26 @@ function hasStem(chord) {
 function stems(score, scope) {
     var rows = []
     var tremolos = {}
-    function visit(chord, tick, track) {
+    var beams = {}
+    // MuseScore gives a beam between two staves no direction. Flag its rows
+    // as soon as two members of the last beam seen are on different staves.
+    function flagCrossing(beam, chord, row, key) {
+        var last = beams[key]
+        if (!last || !beam.is(last.beam)) last = beams[key] = { beam: beam, move: chord.staffMove, crosses: false, rows: [] }
+        last.rows.push(row)
+        if (chord.staffMove !== last.move) last.crosses = true
+        if (last.crosses) last.rows.forEach(function(member) { member.crossStaff = true })
+    }
+    function visit(chord, tick, track, isGrace) {
         var grace = chord.graceNotes
         for (var g = 0; g < grace.length; ++g)
-            visit(grace[g], tick, track)
-        // Count one stem per chord, including chords without sticking text.
-        if (!hasStem(chord)) return
+            visit(grace[g], tick, track, true)
         var beam = chord.beam
         var row = { element: chord, tick: tick, track: track, direction: chord.stemDirection,
-                    beamDirection: beam ? beamDirection(beam, chord) : null, beamSpan: null, tremoloSpan: null }
+                    beamDirection: beam ? beamDirection(beam, chord) : null, beamSpan: null, tremoloSpan: null, crossStaff: false }
+        if (beam) flagCrossing(beam, chord, row, isGrace ? "grace" + track : track)
+        // Count one stem per chord, including chords without sticking text.
+        if (!hasStem(chord)) return
         if (beam && inScope(row, scope)) row.beamSpan = beamSpan(beam)
         rows.push(row)
 
