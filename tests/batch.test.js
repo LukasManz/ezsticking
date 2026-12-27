@@ -297,3 +297,14 @@ test("verify accepts copies of an edit on linked staves only", () => {
     const voice = [at(0, "R"), at(4, "r", 480), at(5, "R")]
     assert.equal(verify(snapshot(elsewhere), elsewhere, edit, voice, [0, 0]), false) // another voice
 })
+
+test("a neighbour that MuseScore beams differently is no mismatch, a turned stem is", () => {
+    const before = [stem("a", 1, null), stem("b", 0, 0)]
+    const changes = [{ element: before[0].element, direction: 2 }]
+    const after = (direction, beamDirection) => [stem("a", 2, null), stem("b", direction, beamDirection)]
+    const check = rows => verify(snapshot(before), before, changes, rows)
+    assert.equal(check(after(0, null)), true)
+    assert.equal(check(after(0, 0)), true)
+    assert.equal(check(after(0, 2)), false)
+    assert.equal(check(after(2, null)), false)
+})

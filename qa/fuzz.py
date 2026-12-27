@@ -17,6 +17,9 @@ def patch(qml):
     """The two default choices have no id in the dialog."""
     qml = qml.replace('RadioButton { text: "Stems up"', 'RadioButton { Component.onCompleted: root.stemUp = this; text: "Stems up"')
     qml = qml.replace('RadioButton { text: "All above staff"', 'RadioButton { Component.onCompleted: root.markAbove = this; text: "All above staff"')
+    # Keep what the dialog compared, to explain a failed check.
+    assert qml.count("verified = Batch.verify(") == 1
+    qml = qml.replace("verified = Batch.verify(", "root.qa.compared = [snapshot, Batch.snapshot(after)]; verified = Batch.verify(")
     return qml.replace("    onRun: {", "    property var stemUp: null\n    property var markAbove: null\n    onRun: {", 1)
 
 
