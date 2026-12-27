@@ -19,6 +19,8 @@ def run(home):
     qml = qml.replace("            issue = error.message", "            console.error(error, error.stack)\n            issue = error.message")
     assert qml.count("var after = readScore()") == 1
     qml = qml.replace("var after = readScore()", "var after = testRescan()")
+    # The CLI has no open notation to undo. Simulate it in dialog.qml.in.
+    qml = qml.replace("cmd(", "testCmd(")
     assert qml.count("refresh(readScore())") == 1
     qml = qml.replace("refresh(readScore())", "refresh(testRescan())")
     source = home / "dialog.mscx"

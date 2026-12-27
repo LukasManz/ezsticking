@@ -12,6 +12,7 @@ from host import HERE, launch
 CASES = {
     "above": ["0"] * 18 + [None],
     "below": ["1"] * 18 + [None],
+    "auto": [None] * 19,
     "rollback": [None] * 7 + ["1"] + [None] * 11,
 }
 

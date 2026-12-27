@@ -167,14 +167,15 @@ test("stem plans make automatic explicit and include a mismatched beam", () => {
     assert.ok(result.changes.every(change => change.direction === up))
     assert.equal(result.unchanged, 2)
     assert.equal(planStems(rows, down).unchanged, 1)
+    same(planStems(rows, 0).changes, [plain[1], plain[2], ...beamed])
 })
 
-test("accent plans leave only an explicit anchor with an automatic glyph alone", () => {
+test("accent plans leave only the chosen anchor with an automatic glyph alone", () => {
     const { accents, planAccents } = load(ids())
     const marks = [[2, 0], [0, 0], [1, 0], [0, 1], [1, 2]]
         .map(([articulationAnchor, direction]) => mark({ articulationAnchor, direction }))
     const rows = accents(score(marks))
-    for (const [anchor, kept] of [[0, 1], [1, 2]]) {
+    for (const [anchor, kept] of [[0, 1], [1, 2], [2, 0]]) {
         const result = planAccents(rows, anchor)
         same(result.changes, marks.filter((_, i) => i !== kept))
         assert.ok(result.changes.every(change => change.anchor === anchor))

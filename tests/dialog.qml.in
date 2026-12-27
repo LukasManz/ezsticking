@@ -14,6 +14,34 @@ function testRescan() {
     return readScore()
 }
 
+// Stands in for MuseScore's undo and redo. Without undoBefore, undo acts on
+// an edit that the dialog cannot see.
+property var undoBefore: null
+property var commands: []
+function stickingState() {
+    return readScore().map(function(row) {
+        return { element: row.element, text: row.element.text, size: row.element.fontSize }
+    })
+}
+function restoreSticking(state) {
+    curScore.startCmd("test undo/redo")
+    try {
+        state.forEach(function(saved) {
+            saved.element.text = saved.text
+            saved.element.fontSize = saved.size
+        })
+    } finally {
+        curScore.endCmd()
+    }
+}
+function testCmd(action) {
+    commands = commands.concat([action.split("/").pop()])
+    if (action === "action://notation/undo" && undoBefore) {
+        restoreSticking(undoBefore)
+        undoBefore = null
+    }
+}
+
 function testPostCommit() {
     var other = [
         function() { modeChoices.itemAt(1).clicked() },
@@ -31,7 +59,7 @@ function testPostCommit() {
         check(planned > 1, "post-commit preview " + t)
         fault = function() { throw new Error("Simulated rescan failure") }
         applyButton.clicked()
-        check(hasApplied && issue.indexOf("The edit was applied") === 0 && issue.indexOf("Undo") > 0
+        check(hasApplied && !undoButton.enabled && issue.indexOf("The edit was applied") === 0 && issue.indexOf("Undo") > 0
               && issue.indexOf("Simulated") > 0, "rescan failure is reported " + t)
         check(!notice && !showingResult && !preview && !rows.length, "no stale counts " + t)
         loadScore()
@@ -80,6 +108,20 @@ function testSelection() {
         selectionTimer.triggered()
         check(showingResult && notice.indexOf("1 changed") === 0, "verified partial edit " + tabIndex)
     }
+    tabs.currentIndex = 0
+    var saved = stickingState()
+    modeChoices.itemAt(1).clicked()
+    undoBefore = saved
+    applyButton.clicked()
+    check(showingResult && notice.indexOf("1 changed") === 0, "selected sticking applied")
+    selectBlock(1920, curScore.lastSegment.tick + 1, 1, 2)
+    selectionTimer.triggered()
+    undoButton.clicked()
+    selectionTimer.triggered()
+    check(notice === "Last Apply undone." && rangeLabel.text.indexOf("Lower") >= 0 && applied.length === 3, "undo outside the selection")
+    modeChoices.itemAt(0).clicked()
+    selectBlock(0, 480, 0, 1)
+    selectionTimer.triggered()
     fault = function() { throw new Error("Simulated scan failure") }
     loadScore()
     check(issue && !changed(), "a failed scan is not retried")
@@ -166,6 +208,15 @@ function testDialog() {
         down.checked = true
         applyButton.clicked()
         check(preview.unchanged === 8, "beams down")
+        autoStems.checked = true
+        check(preview.changes.length === 8, "automatic beams preview")
+        applyButton.clicked()
+        check(!issue && showingResult && preview.unchanged === 8 && rows.every(function(row) {
+            return row.direction === Direction.AUTO && (row.beamDirection === null || row.beamDirection === Direction.AUTO)
+        }), "automatic beams")
+        down.checked = true
+        applyButton.clicked()
+        check(preview.unchanged === 8, "beams down again")
         console.log("EzSticking passed bare")
         return
     }
@@ -188,6 +239,46 @@ function testDialog() {
         check(sizes[0] === sizes[3] && sizes[1] === sizes[2] &&
               (i === 3 ? sizes[0] > sizes[1] : sizes[0] === sizes[1]), "sizes " + i)
     }
+
+    var fixedHeight = root.height
+    check(!undoButton.enabled && fixedHeight === 560, "nothing to undo, fixed height")
+    modeChoices.itemAt(3).clicked()
+    var original = undoBefore = stickingState()
+    applyButton.clicked()
+    check(hasApplied && showingResult && !applyButton.enabled && !issue, "undo: larger accents applied")
+    undoButton.clicked()
+    check(!issue && showingResult === false && notice === "Last Apply undone.", "undo: last apply undone")
+    check(applyButton.enabled && preview.changes.length === 5 && !hasApplied, "undo: apply available again")
+    check(!undoButton.enabled && commands.join() === "undo", "undo: entry popped")
+
+    // A newer edit elsewhere in the score is undone instead. Redo restores it.
+    undoBefore = null
+    commands = []
+    applyButton.clicked()
+    undoButton.clicked()
+    check(commands.join() === "undo,redo", "undo: unrelated edit is put back")
+    check(hasApplied && !undoButton.enabled && previewLabel.visible && notice.indexOf("The score changed") === 0, "undo: refused")
+    restoreSticking(original)
+    loadScore()
+    commands = []
+
+    // Undo: a score changed after Apply is refused without calling undo.
+    modeChoices.itemAt(3).clicked()
+    undoBefore = stickingState()
+    applyButton.clicked()
+    check(hasApplied, "undo: applied again")
+    var changed = readScore()
+    curScore.startCmd("change a sticking after apply")
+    changed[0].element.text = "X"
+    curScore.endCmd()
+    undoButton.clicked()
+    check(notice.indexOf("The score changed since the last Apply") === 0, "undo: refused when score changed")
+    check(!undoButton.enabled && !commands.length, "undo: no command on refusal")
+    // Revert the test edit so the rest of the dialog sees the original score.
+    restoreSticking(undoBefore)
+    undoBefore = null
+    hasApplied = false
+    loadScore()
 
     check(base === 9 && extra === 1, "subtle default increase")
     var originalRows = rows
@@ -258,7 +349,12 @@ function testDialog() {
     check(!notice && preview.changes.length === 6, "reverse accents")
     applyButton.clicked()
     check(!issue && preview.unchanged === 6 && !applyButton.enabled, "accents below")
+    autoAnchor.checked = true
+    check(!notice && preview.changes.length === 6, "automatic accents preview")
+    applyButton.clicked()
+    check(!issue && showingResult && preview.unchanged === 6 && !applyButton.enabled, "automatic accents")
     tabs.currentIndex = 0
     check(!stems && preview.unchanged === 6, "return to stickings")
+    check(root.height === fixedHeight, "options never resize the window")
     console.log("EzSticking passed dialog")
 }
