@@ -23,12 +23,24 @@ function step(place, forward) {
     return null
 }
 
-function stickingAt(place) {
+// The selected note's place if no chord follows it, or null.
+function lastPlace(score) {
+    var place = position(score)
+    return place && !step(place, true) ? place : null
+}
+
+// A note can have several stickings.
+function stickingsAt(place) {
     var annotations = place.segment.annotations
+    var result = []
     for (var i = 0; i < annotations.length; ++i)
         if (annotations[i].type === Element.STICKING && annotations[i].track === place.track)
-            return annotations[i]
-    return null
+            result.push(annotations[i])
+    return result
+}
+
+function stickingAt(place) {
+    return stickingsAt(place)[0] || null
 }
 
 // Chords cannot be selected, so select a note of the chord.
@@ -38,7 +50,7 @@ function select(score, place) {
     return note
 }
 
-// Set the sticking at a place, or delete it if text is empty, then select
+// Set the only sticking at a place, or delete all if text is empty, then select
 // target. All of it is one undo command. Without an edit, MuseScore drops
 // the command, so moving adds nothing to undo. The caller must have checked
 // the drum maps, since layout runs after the edit. Returns the selected note.
@@ -46,9 +58,11 @@ function edit(score, api, place, text, target) {
     score.startCmd("Turbo sticking")
     var rollback = true
     try {
-        var element = stickingAt(place)
+        var elements = stickingsAt(place)
+        for (var i = text ? 1 : 0; i < elements.length; ++i) api.removeElement(elements[i])
+        var element = elements[0]
         if (!text) {
-            if (element) api.removeElement(element)
+            // Nothing to write.
         } else if (!element) {
             element = api.newElement(Element.STICKING)
             element.text = text
@@ -59,8 +73,8 @@ function edit(score, api, place, text, target) {
         } else if (element.text !== text) {
             element.text = text
         }
-        var written = stickingAt(place)
-        if (text ? !written || written.text !== text : written)
+        var written = stickingsAt(place)
+        if (text ? written.length !== 1 || written[0].text !== text : written.length)
             throw new Error("MuseScore could not update the sticking.")
         var note = select(score, target)
         rollback = false

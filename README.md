@@ -41,7 +41,7 @@ The three formatting tabs use the same range, including all voices and partial m
 
 Open the full score and choose **Plugins → EzSticking → Stem direction**. Choose **Stems up**, **Stems down** or **Automatic (MuseScore default)**, review the count and click **Apply**. One Undo restores the previous directions.
 
-This tab works even without stickings and leaves all text alone. It counts one stem per chord, including grace notes and beamed notes. Rests and stemless chords are excluded. If a beam crosses the selection boundary, the preview counts its selected stems as skipped. Select the whole beam to change it. The two chords of a two-note tremolo share a stem side, so select both to change them. **Stems up** and **Stems down** make automatic directions explicit, even when a stem already points the chosen way. **Automatic** clears explicit stem and beam directions, including ones set by hand, so MuseScore decides again.
+This tab works even without stickings and leaves all text alone. It counts one stem per chord, including grace notes and beamed notes. Rests and stemless chords are excluded. If a beam crosses the selection boundary, the preview counts its selected stems as skipped. Select the whole beam to change it. The two chords of a two-note tremolo share a stem side, so select both to change them. Beams between two staves are always skipped. **Stems up** and **Stems down** make automatic directions explicit, even when a stem already points the chosen way. **Automatic** clears explicit stem and beam directions, including ones set by hand, so MuseScore decides again.
 
 ## Put accents and other articulations above or below the staff
 
@@ -82,7 +82,7 @@ Use **Add → Text → Sticking** for individual R and L letters. Bold, italic, 
 
 ## Tests
 
-The JavaScript tests use Node.js. The five Python scripts launch MuseScore Studio 4.7.8 on macOS with temporary profiles and verify the exported scores. Set the `MSCORE` environment variable to override the executable path.
+The JavaScript tests use Node.js. The Python scripts launch MuseScore Studio 4.7.8 on macOS with temporary profiles. The first five verify exported scores. `regress.py` opens real windows, so it needs an unlocked screen and accessibility permission for the terminal. Set the `MSCORE` environment variable to override the executable path.
 
 ```sh
 node --test tests/*.test.js
@@ -91,6 +91,7 @@ python3 -B tests/dialog.py
 python3 -B tests/drums.py
 python3 -B tests/accents.py
 python3 -B tests/turbo.py
+python3 -B tests/regress.py
 ```
 
 GitHub Actions runs the JavaScript tests on every push and pull request. The Python scripts need MuseScore Studio, so run them locally.

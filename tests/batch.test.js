@@ -27,7 +27,8 @@ test("one undo command combines size-only and case-only changes", () => {
     const host = score()
     const left = { text: "l", get fontSize() { return 10 },
         set fontSize(value) { assert.fail("unexpected size write") } }
-    const right = { get text() { return "R" },
+    // MuseScore notes the new size in the text by itself.
+    const right = { get text() { return this.fontSize === 10 ? "R" : '<font size="15"/>R' },
         set text(value) { assert.fail("unexpected text write") }, fontSize: 10 }
     assert.equal(apply(host, [
         { element: left, text: "L", size: null },
@@ -36,6 +37,15 @@ test("one undo command combines size-only and case-only changes", () => {
     assert.equal(left.text, "L")
     assert.equal(right.fontSize, 15)
     assert.deepEqual(host.commands, ["start", "commit"])
+})
+
+test("note the size in text that MuseScore leaves alone, as on hidden staves", () => {
+    for (const [text, expected] of [["r", '<font size="12.5"/>r'], ["<b><i> l</i></b>", '<b><i> <font size="12.5"/>l</i></b>'],
+                                    ['<font face="Leland"/>R ', '<font face="Leland"/><font size="12.5"/>R ']]) {
+        const element = { text, fontSize: 10 }
+        assert.equal(apply(score(), [{ element, text, size: 12.5 }]), 1)
+        assert.deepEqual(element, { text: expected, fontSize: 12.5 })
+    }
 })
 
 test("accept a matching inline tag automatically inserted by MuseScore", () => {
@@ -223,7 +233,8 @@ test("shared beam and both stems change in one undo command", () => {
         get stemDirection() { return direction },
         set stemDirection(value) { ++writes; direction = value }
     }
-    const chords = [0, 1].map(stemDirection => ({ stemDirection, beam }))
+    const chords = [0, 1].map(stemDirection => ({ type: 7, stemDirection, beam }))
+    beam.elements = [chords[0], { type: 25 }, chords[1]]
     assert.equal(apply(host, chords.map(element => ({ element, direction: 2 }))), 2)
     assert.equal(writes, 1)
     assert.equal(beam.stemDirection, 2)
@@ -285,4 +296,16 @@ test("verify accepts copies of an edit on linked staves only", () => {
     assert.equal(verify(snapshot(elsewhere), elsewhere, edit, moved, [0, 0]), false) // another tick
     const voice = [at(0, "R"), at(4, "r", 480), at(5, "R")]
     assert.equal(verify(snapshot(elsewhere), elsewhere, edit, voice, [0, 0]), false) // another voice
+})
+
+test("a neighbour that MuseScore beams differently is no mismatch, a turned stem is", () => {
+    const before = [stem("a", 1, null), stem("b", 0, 0)]
+    const changes = [{ element: before[0].element, direction: 2 }]
+    const after = (direction, beamDirection) => [stem("a", 2, null), stem("b", direction, beamDirection)]
+    const check = rows => verify(snapshot(before), before, changes, rows)
+    assert.equal(snapshot(after(0, null)), snapshot(after(0, 0)))
+    assert.equal(check(after(0, null)), true)
+    assert.equal(check(after(0, 0)), true)
+    assert.equal(check(after(0, 2)), false)
+    assert.equal(check(after(2, null)), false)
 })

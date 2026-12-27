@@ -74,12 +74,15 @@ function plan(rows, mode, baseSize, accentDelta) {
 
 // Changing one chord flips its whole beam, so a scoped plan skips beams with
 // members elsewhere. The same goes for the two chords of a tremolo. Without
-// an inside check, plan the entire score.
+// an inside check, plan the entire score. A beam between two staves accepts no
+// direction at all.
 function planStems(rows, direction, inside) {
     var result = { changes: [], unchanged: 0, skipped: 0, reasons: {} }
     for (var i = 0; i < rows.length; ++i) {
         var row = rows[i]
-        if (inside && row.beamDirection !== null && !row.beamSpan)
+        if (row.crossStaff)
+            skip(result, "Beam crosses staves")
+        else if (inside && row.beamDirection !== null && !row.beamSpan)
             skip(result, "Cannot read beam")
         else if (inside && row.beamSpan && !row.beamSpan.every(inside))
             skip(result, "Beam extends outside the selection")

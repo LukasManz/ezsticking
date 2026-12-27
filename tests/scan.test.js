@@ -102,14 +102,16 @@ function same(rows, expected) {
 
 test("simultaneous voices and staves never borrow each other's accents", () => {
     const { scan, plan } = load(ids())
-    const annotations = [0, 1, 2, 4, 5, 8, -1].map(track => sticking(track))
+    const annotations = [-1, 0, 1, 2, 4, 5, 8].map(track => sticking(track))
+    // MuseScore's order can change after an undo. Rows are always by track.
+    const shuffled = [3, 0, 6, 1, 5, 4, 2].map(i => annotations[i])
     // Tracks 0 and 1 share a staff. Track 2 holds a rest and 5 is empty.
-    const rows = scan(tracks({ annotations: [...annotations, { type: 10, track: 0, text: "l" }],
+    const rows = scan(tracks({ annotations: [...shuffled, { type: 10, track: 0, text: "l" }],
         items: { 0: chord({ articulations: [mark()] }), 1: chord(), 2: rest, 4: chord({ articulations: [mark({ symbol: 101 })] }) } }))
     same(rows, annotations)
-    assert.deepEqual(Array.from(rows, row => row.accent), [true, false, null, true, null, null, null])
+    assert.deepEqual(Array.from(rows, row => row.accent), [null, true, false, null, true, null, null])
     const result = plan(rows, 2, null)
-    same(result.changes, [annotations[0], annotations[3]])
+    same(result.changes, [annotations[1], annotations[4]])
     assert.equal(result.unchanged, 1)
     assert.equal(result.reasons["No matching chord"], 4)
 })

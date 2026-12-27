@@ -1,3 +1,84 @@
+# EzSticking overnight stress test, 0.6.0
+
+2026-12-27, branch `bugs_test_2`, MuseScore Studio 4.7.8 on macOS. Compared with commit 7bd2169. Nothing was pushed, and the installed plugin was not changed. The older 0.5.0 report follows below.
+
+## Resume here
+1. Run `node --test tests/*.test.js` and every script in `tests/*.py`.
+2. `python3 -B qa/fuzz.py <first seed> <scores> <steps>` runs random scores in real windows, on all four tabs, with MuseScore's own Undo and Redo. `fuzz.js` checks every step without the plugin's planning code. Seeds are repeatable.
+3. `python3 -B qa/roundtrip.py <first seed> <scores>` edits, saves and reopens random scores, and compares them with unedited copies.
+4. `tests/window.py` drives a real window with a temporary profile. Give each `.mscx` file its own folder: MuseScore reads a folder of them as one project and can open the wrong one.
+
+Next steps: the untested list below, then the decisions.
+
+Baseline before any change: 126 Node tests and all five MuseScore suites passed.
+
+## Fixed and verified
+Each fix has its own commit. Fixes 1-9 have cases in `tests/regress.py` that failed before the fix and pass now. Fixes 10 and 11 depend on how MuseScore regroups beams, so they are covered by a Node test in `tests/batch.test.js` and by fuzz seed 510, which failed before and passes now.
+
+| # | Severity | Problem | Test |
+| --- | --- | --- | --- |
+| 1 | High | Undoing a stem change on beamed notes set every stem in the beam to automatic. Directions set by hand were lost, and the dialog's Undo refused. | `stemundo` |
+| 2 | High | One beam between two staves blocked every stem edit in the score: "MuseScore could not update a stem." Such beams are now skipped, counted and explained. | `crossbeam` |
+| 3 | Medium | After an edit or Undo in the score, the preview stayed stale and Apply stayed disabled. A solved drum map warning could stay too. The dialog now checks when you return to it. | `stalepreview` |
+| 4 | Medium | On hidden staves, undoing a second size change restored 10 pt instead of the size before it, and the dialog's Undo refused. | `hiddensize` |
+| 5 | Medium | In Turbo sticking, a note with two stickings kept the second one after typing, and Backspace could not delete them. | `turbotwo` |
+| 6 | Low | The dialog's Undo refused after an unrelated sticking was deleted and restored in MuseScore. | `undoorder` |
+| 7 | Low | After undo and redo of the last letter in Turbo, the next letter overwrote it. | `turboredo` |
+| 8 | Low | A beam joined to nothing before it always ended in "does not match the preview", and Apply never settled. | `openbeam`, `gracebeam`, `voicebeam` |
+| 9 | Low | With linked staves, a correct stem change could end in "does not match the preview". | `linkedbeam`, `linkedagree` |
+| 10 | Low | A correct stem change ended in "does not match the preview" when MuseScore's layout beamed a neighbouring note differently. | Node test, seed 510 |
+| 11 | Low | The dialog's Undo refused for the same reason. | Node test, seed 510 |
+
+`gracebeam` and `voicebeam` cover two mistakes in my first version of fix 8, both corrected.
+
+One behaviour is new: fix 2 adds a skip reason, "Beam crosses staves". README and SPEC say so.
+
+## Test evidence
+| Test | Result |
+| --- | --- |
+| Node tests, after the last source change | 122 of 122, plus 6 of 6 in `qa/edge.test.js` |
+| MuseScore suites and `tests/regress.py`, after the last source change | All passed |
+| Fuzz, seeds 300-335, 400-419 and 500-523 | 3,450 edits. Found fixes 10 and 11. Three hits in 400-419 were MuseScore's own relayout: the checker was corrected and the reruns passed. Seed 522 is explained below. Seed 502 did not start and was not tested. |
+| Fuzz after the last source change, seeds 600-623 | 812 edits, no problems. Seed 616 did not start and was not tested. |
+| Fuzz after the last source change, seeds 700-725 | 911 edits, no problems |
+| Fuzz after the last source change, seeds 800-817, longer runs | 1,437 edits, no problems |
+| Final run of all suites and fuzz seed 510, before the last commit | All passed |
+| Round trip, seeds 1-60, 1000-1059 and 3000-3059 | No problems. Seeds 1000-1059 ran before pitched parts were added to the generator. |
+| Round trip, seeds 2000-2059 | 59 passed. Seed 2046 changes on reopening, but so does its unedited copy, so this is MuseScore's own behaviour. |
+
+The three fuzz rounds after the last source change found nothing new, so testing stopped there.
+
+Passed in a real window: Apply and Undo during text editing, note entry and playback; deleting the edited measures; closing the score with the dialog open; opening the plugin again; continuous view; multi-measure rests; invisible notes; an instrument change with a second drum map; real fast typing, arrows, Backspace, Command-Z and Shift-Command-Z in Turbo; Command-S while typing; one real click on Apply with a stale and with a disabled button.
+
+Speed on 32,000 chords, median of 3: applying stems 1.77 s before and 1.90 s now, applying text 2.19 s before and 2.26 s now, scanning stems 125 ms before and 178 ms now.
+
+## Investigated, not plugin bugs
+- **No unsaved-changes mark after Save, then Undo.** MuseScore does the same with its own edits: undoing to the state in which the file was opened counts as unmodified, and the score closes without asking. Save again after such an Undo.
+- **Save with the plugin window in front.** Command-S works. The Save item in the File menu did nothing in one trial, but MuseScore lists that item as disabled even without the plugin, so scripts cannot judge it.
+- **Beams on linked staves.** MuseScore copies chord directions to a linked staff, but not the direction of a beam. Beamed stems on the copy can stay as they were.
+- **A single note joined to nothing before it** can keep its old stem side until the next full layout. MuseScore's own Flip command (X) does the same.
+- **A beam over a barline** can lose its last note until the next full layout, after an edit earlier in the score (fuzz seed 20). The plugin does not write to that note. Not compared with a native edit.
+- **A beam in a second voice of a pitched part, joined to nothing before it,** can refuse a direction. The "does not match the preview" message is then correct (fuzz seed 522).
+
+## Your decisions, not changed
+- **Turbo after switching apps.** On the last note, coming back to the window ends the protection, so the next letter replaces the last one. The dialog cannot tell this from clicking that note on purpose to replace it.
+- **Decimal commas.** Sizes such as `9,5` are refused, and the message does not say that a point is needed.
+- **Non-Latin keyboards.** With a Russian or Greek layout, R and L do nothing in Turbo and there is no message. Found by reading the code, not run.
+- **Version number.** Still 0.6.0. Raise it before releasing.
+
+## Not tested
+- A real linked part. The Parts window did not open from the script, with or without the dialog. Parts are only covered by simulated tests.
+- Switching between two open scores. MuseScore opens each score in its own process here.
+- Undo after an autosave. A normal save passed.
+- Loading a `.drm` file through Customize kit.
+- The Esc and Space keys as real key presses. Their handling passed in simulated tests. I avoided them because of the prompt below.
+- Windows, Linux and other MuseScore versions.
+
+## Blocked or left alone
+- At about 02:17 macOS asked: Allow "Claude" to find devices on local networks? It is not from the plugin or these tests. I left it unanswered and worked around it.
+
+---
+
 # EzSticking 0.5.0: consolidated QA report
 
 2026-12-27, MuseScore Studio 4.7.8 on macOS, commit 8d4ab97. Plugin source was not changed.

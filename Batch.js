@@ -13,8 +13,10 @@ function apply(score, changes) {
                 // An explicit beam direction overrides its chords. Shared
                 // beams need just one write, even across multiple stems.
                 var beam = element.beam
-                if (beam && beam.stemDirection !== change.direction)
+                if (beam && beam.stemDirection !== change.direction) {
+                    recordMembers(beam, change.direction)
                     beam.stemDirection = change.direction
+                }
                 if (element.stemDirection !== change.direction)
                     element.stemDirection = change.direction
                 if (element.stemDirection !== change.direction ||
@@ -32,7 +34,13 @@ function apply(score, changes) {
                 continue
             }
             if (element.text !== change.text) element.text = change.text
-            if (change.size !== null) element.fontSize = change.size
+            if (change.size !== null) {
+                element.fontSize = change.size
+                // MuseScore notes the size in the text, but not on a hidden
+                // staff. Undoing a later edit would then lose this size.
+                if (element.text === change.text)
+                    element.text = change.text.replace(/[RLrl](?=(?:\s|<\/[bius]>)*$)/, '<font size="' + change.size + '"/>$&')
+            }
             if (!stickingMatches(element, change))
                 throw new Error("MuseScore could not update a sticking.")
         }
@@ -41,6 +49,20 @@ function apply(score, changes) {
         score.endCmd(rollback)
     }
     return changes.length
+}
+
+// Writing a beam's direction, or undoing that, also overwrites its chords
+// without an undo record. Record every chord first, so that undo restores it
+// after the beam. Writing an equal value records nothing, so go through another.
+function recordMembers(beam, direction) {
+    var members = beam.elements
+    for (var i = 0; i < members.length; ++i) {
+        var chord = members[i]
+        if (chord.type !== Element.CHORD) continue
+        if (chord.stemDirection === direction)
+            chord.stemDirection = direction === Direction.AUTO ? Direction.UP : Direction.AUTO
+        chord.stemDirection = direction
+    }
 }
 
 function stickingMatches(element, change) {
@@ -65,16 +87,21 @@ function verify(before, rows, changes, after, links) {
     var now = JSON.parse(snapshot(after))
     if (now.length !== old.length) return false
 
-    function matches(i, change) {
+    // MuseScore copies a stem direction to linked chords, but not to their beam.
+    function matches(i, change, copy) {
         var row = after[i]
         if (change.direction !== undefined)
             return row.direction === change.direction &&
-                (row.beamDirection === null || row.beamDirection === change.direction)
+                (copy || row.beamDirection === null || row.beamDirection === change.direction)
         if (change.anchor !== undefined)
             return row.anchor === change.anchor && row.glyph === Direction.AUTO
         return stickingMatches(row.element, change) &&
             // An inline tag in the text already states the size.
             (change.size !== null || change.text.indexOf("<font size=") >= 0 || now[i][3] === old[i][3])
+    }
+    function isLinked(i) {
+        var staff = Math.floor(now[i][1] / 4)
+        return !!links && links.some(function(group, other) { return other !== staff && group === links[staff] })
     }
     function place(i) {
         return [links[Math.floor(now[i][1] / 4)], now[i][0], now[i][1] % 4].join()
@@ -94,7 +121,11 @@ function verify(before, rows, changes, after, links) {
         if (planned[i]) {
             if (!matches(i, planned[i])) return false
         } else if (JSON.stringify(now[i]) !== JSON.stringify(old[i])) {
-            if (!links || !(copied[place(i)] || []).some(function(change) { return matches(i, change) })) return false
+            // Layout can beam a neighbour differently. Next to a copied chord,
+            // a linked beam can also start to agree with its chords.
+            if (after[i].direction !== undefined && now[i][2] === old[i][2]
+                    && (now[i][3] === Direction.AUTO || isLinked(i))) continue
+            if (!links || !(copied[place(i)] || []).some(function(change) { return matches(i, change, true) })) return false
         }
     }
     return true
@@ -105,7 +136,8 @@ function verify(before, rows, changes, after, links) {
 function snapshot(rows) {
     return JSON.stringify(rows.map(function(row) {
         if (row.direction !== undefined)
-            return [row.tick, row.element.track, row.direction, row.beamDirection]
+            // Layout can regroup automatic beams, which is not an edit either.
+            return [row.tick, row.element.track, row.direction, row.beamDirection || Direction.AUTO]
         if (row.anchor !== undefined)
             return [row.tick, row.element.track, row.anchor, row.glyph, row.reason]
         return [row.tick, row.element.track, row.element.text,
