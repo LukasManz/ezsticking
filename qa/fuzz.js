@@ -1,0 +1,153 @@
+// Sent to the dialog by fuzz.py, which runs qa.run(seed, steps). The checks
+// here deliberately share no planning code with the plugin.
+qa.names = { dirs: [Direction.UP, Direction.DOWN, Direction.AUTO] }
+qa.marks = ["Accent", "Marcato", "Staccato", "Tenuto", "AccentStaccato", "TenutoAccent", "MarcatoStaccato", "MarcatoTenuto", "TenutoStaccato"]
+    .reduce(function(all, n) { return all.concat([SymId["artic" + n + "Above"], SymId["artic" + n + "Below"]]) }, [])
+// Everything the plugin may touch, plus what it must leave alone.
+qa.state = function() {
+    var out = { chords: [], sticks: [] }
+    for (var seg = curScore.firstSegment(); seg; seg = seg.next) {
+        for (var i = 0; i < seg.annotations.length; ++i) {
+            var a = seg.annotations[i], c = seg.elementAt(a.track)
+            var syms = c && c.type === Element.CHORD ? Array.from(c.articulations).map(function(x) { return x.symbol }) : null
+            if (a.type === Element.STICKING) out.sticks.push({ tick: seg.tick, track: a.track, text: a.text, size: Number((/size="([^"]*)"/.exec(a.text) || [0, a.fontSize])[1]),
+                hit: !syms ? null : syms.some(function(s) { return qa.marks.indexOf(s) >= 0 && qa.marks.indexOf(s) < 4 }) })
+        }
+        for (var t = 0; t < curScore.ntracks; ++t) {
+            var e = seg.elementAt(t)
+            if (!e || e.type !== Element.CHORD) continue
+            Array.from(e.graceNotes).concat([e]).forEach(function(c) {
+                var b = c.beam
+                out.chords.push({ tick: seg.tick, track: t, dir: c.stemDirection, up: c.stem ? c.up : null, beam: b ? b.stemDirection : null, noStem: c.noStem,
+                    span: b ? Array.from(b.elements).map(function(m) { var p = m.parent; while (p.tick === undefined) p = p.parent; return [p.tick, m.track] }) : null,
+                    trem: !!c.tremoloTwoChord,
+                    notes: Array.from(c.notes).map(function(n) { return [n.pitch, n.line, n.headGroup] }),
+                    marks: Array.from(c.articulations).map(function(m) { return { s: qa.marks.indexOf(m.symbol) >> 1, sym: m.symbol, a: m.articulationAnchor, d: m.direction } }) })
+            })
+        }
+    }
+    return out
+}
+qa.groups = function() { return Scan.linkGroups(curScore) }
+qa.pick = function(list) { return list[Math.floor(qa.rnd() * list.length)] }
+qa.fail = function(what, detail) { throw new Error("FUZZ " + what + " " + JSON.stringify(detail).slice(0, 1500) + " history " + JSON.stringify(qa.history.slice(-8))) }
+qa.same = function(a, b, what) {
+    ["chords", "sticks"].forEach(function(k) {
+        if (a[k].length !== b[k].length) qa.fail(what + " count " + k, [a[k].length, b[k].length])
+        a[k].forEach(function(x, i) { if (JSON.stringify(x) !== JSON.stringify(b[k][i])) qa.fail(what, [x, b[k][i]]) })
+    })
+}
+// Check one Apply: what had to change did, and nothing else.
+qa.check = function(old, now, op, range) {
+    var groups = qa.groups(), staves = curScore.staves
+    function inside(x) {
+        if (!range) return true
+        var s = x.track >> 2
+        return x.tick >= range[0] && x.tick < range[1] && s >= range[2] && s < range[3] && staves[s].show && staves[s].part.show
+    }
+    function copied(x) { // On a linked staff whose twin is in range.
+        var s = x.track >> 2
+        return groups.some(function(g, i) { return i !== s && g === groups[s] && inside({ tick: x.tick, track: i * 4 + x.track % 4 }) })
+    }
+    if (old.sticks.length !== now.sticks.length || old.chords.length !== now.chords.length) qa.fail("element count", op)
+    old.sticks.forEach(function(x, i) {
+        var y = now.sticks[i], bare = x.text.replace(/<[^>]*>/g, ""), want = JSON.parse(JSON.stringify(x))
+        var hand = /^\s*[RLrl]\s*$/.test(bare)
+        if (op.tab === 0 && hand && (inside(x) || copied(x)) && !(op.mode >= 2 && x.hit === null)) {
+            want.text = op.mode === 1 || (op.mode === 2 && !x.hit) ? bare.toLowerCase() : bare.toUpperCase()
+            if (op.size !== null) want.size = op.mode === 3 && x.hit ? Math.round((op.size + op.extra) * 10) / 10 : op.size
+            if (y.text.replace(/<[^>]*>/g, "") !== want.text || Math.abs(y.size - want.size) > .001) qa.fail("sticking", [x, y, want, op])
+            // Tags other than size must survive.
+            var tags = function(s) { return (s.match(/<[^>]*>/g) || []).filter(function(t) { return t.indexOf("size") < 0 }).join("") }
+            if (tags(x.text) !== tags(y.text)) qa.fail("markup", [x, y])
+        } else if (JSON.stringify(x) !== JSON.stringify(y)) qa.fail("sticking out of scope", [x, y, op])
+    })
+    var skipped = 0
+    old.chords.forEach(function(x, i) {
+        var y = now.chords[i]
+        if (JSON.stringify([x.notes, x.noStem, x.tick, x.track]) !== JSON.stringify([y.notes, y.noStem, y.tick, y.track])) qa.fail("music", [x, y])
+        if (op.tab === 1 && (inside(x) || copied(x)) && !x.noStem) {
+            var cut = x.span && !x.span.every(function(p) { return inside({ tick: p[0], track: p[1] }) || copied({ tick: p[0], track: p[1] }) })
+            if (y.dir !== op.value || (y.beam !== null && y.beam !== op.value)) {
+                if (!cut && !x.trem && x.up !== null) qa.fail("stem", [x, y, op])
+                ++skipped
+                if (x.dir !== y.dir || x.up !== y.up) qa.fail("skipped stem moved", [x, y, op])
+            } else if (op.value !== Direction.AUTO && y.up !== null && y.up !== (op.value === Direction.UP)) qa.fail("stem side", [x, y, op])
+        } else if (op.tab === 1 && x.noStem && x.span) { // Follows its beam, with nothing visible to change.
+            if (y.dir !== x.dir && y.dir !== op.value) qa.fail("stemless", [x, y, op])
+        } else if (x.dir !== y.dir || x.up !== y.up || x.beam !== y.beam) qa.fail("stem out of scope", [x, y, op])
+        x.marks.forEach(function(m, j) {
+            var n = y.marks[j]
+            if (op.tab === 2 && inside(x) && m.s >= 0) {
+                if (n.s !== m.s || n.a !== op.value || n.d !== Direction.AUTO) qa.fail("mark", [m, n, op])
+            } else if (n.a !== m.a || n.d !== m.d || n.s !== m.s) qa.fail("mark out of scope", [m, n, op])
+        })
+    })
+}
+qa.select = function() {
+    var ticks = [], last = curScore.lastSegment.tick
+    for (var s = curScore.firstSegment(); s; s = s.next) if (s.segmentType === Segment.ChordRest && ticks[ticks.length - 1] !== s.tick) ticks.push(s.tick)
+    var a = Math.floor(qa.rnd() * ticks.length), b = a + 1 + Math.floor(qa.rnd() * (ticks.length - a)), end = b < ticks.length ? ticks[b] : last + 1
+    var s0 = Math.floor(qa.rnd() * curScore.nstaves), s1 = s0 + 1 + Math.floor(qa.rnd() * (curScore.nstaves - s0))
+    curScore.startCmd("select"); curScore.selection.selectRange(ticks[a], end, s0, s1); curScore.endCmd()
+    if (!curScore.selection.isRange) return null
+    return [ticks[a], end, s0, s1]
+}
+qa.run = function(seed, steps) {
+    var x = seed * 7919 + 13
+    qa.rnd = function() { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648 }
+    qa.history = []
+    applied = []
+    var stack = [], pos = 0, count = 0, dialog = 0   // our model of the undo stack
+    for (var n = 0; n < steps; ++n) {
+        var kind = qa.rnd()
+        if (kind < .55) {
+            var op = { tab: Math.floor(qa.rnd() * 3), size: null }
+            tabs.currentIndex = op.tab
+            op.entire = qa.rnd() < .3
+            if (op.entire) entireScore.checked = true; else selectionOnly.checked = true
+            var range = op.entire ? null : qa.select()
+            if (!op.entire && !range) continue
+            if (op.tab === 0) {
+                op.mode = Math.floor(qa.rnd() * 4); modeChoices.itemAt(op.mode).clicked()
+                resizeBox.checked = qa.rnd() < .4
+                op.extra = qa.pick([.1, .5, 1, 4]); extraField.text = String(op.extra)
+                baseField.text = String(op.base = qa.pick([1, 8.5, 9, 10, 12, 33.3]))
+                op.size = op.mode === 3 || resizeBox.checked ? op.base : null
+            } else {
+                op.v = Math.floor(qa.rnd() * 3)
+                if (op.tab === 1) { op.value = qa.names.dirs[op.v]; [root.stemUp, down, autoStems][op.v].checked = true }
+                else { op.value = op.v; [root.markAbove, below, autoAnchor][op.v].checked = true }
+            }
+            op.range = range
+            qa.history.push(op)
+            root.loadScore()
+            if (issue) qa.fail("issue " + issue, op)
+            if (!preview || !preview.changes.length) continue
+            var before = qa.state()
+            applyButton.clicked()
+            var after = qa.state()
+            if (issue || !showingResult) qa.fail("apply said: " + issue + notice, op)
+            qa.check(before, after, op, range)
+            if (preview && preview.changes.length) qa.fail("not idempotent", preview.changes.length)
+            stack.length = pos; stack.push([before, after]); ++pos; ++count; ++dialog
+        } else if (kind < .7 && pos) {
+            qa.history.push("cmd undo"); cmd("action://notation/undo"); --pos; qa.same(stack[pos][0], qa.state(), "undo")
+            if (dialog > 0) dialog = -1
+        } else if (kind < .82 && pos < stack.length) {
+            qa.history.push("cmd redo"); cmd("action://notation/redo"); qa.same(stack[pos][1], qa.state(), "redo"); ++pos
+            if (dialog > 0) dialog = -1
+        } else if (undoButton.enabled) {
+            qa.history.push("dialog undo")
+            var was = qa.state(), entries = applied.length
+            undoApply()
+            if (notice === "Last Apply undone.") { --pos; qa.same(stack[pos][0], qa.state(), "dialog undo") }
+            else { if (dialog > 0) qa.fail("dialog undo refused", notice); qa.same(was, qa.state(), "refused undo") }
+            if (!applied.length) dialog = 0
+        }
+    }
+    while (pos) { cmd("action://notation/undo"); --pos }
+    if (stack.length) qa.same(stack[0][0], qa.state(), "unwind")
+    return count
+}
+return "ready"
