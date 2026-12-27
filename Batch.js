@@ -99,6 +99,10 @@ function verify(before, rows, changes, after, links) {
             // An inline tag in the text already states the size.
             (change.size !== null || change.text.indexOf("<font size=") >= 0 || now[i][3] === old[i][3])
     }
+    function isLinked(i) {
+        var staff = Math.floor(now[i][1] / 4)
+        return !!links && links.some(function(group, other) { return other !== staff && group === links[staff] })
+    }
     function place(i) {
         return [links[Math.floor(now[i][1] / 4)], now[i][0], now[i][1] % 4].join()
     }
@@ -117,6 +121,8 @@ function verify(before, rows, changes, after, links) {
         if (planned[i]) {
             if (!matches(i, planned[i])) return false
         } else if (JSON.stringify(now[i]) !== JSON.stringify(old[i])) {
+            // Next to a copied chord, a linked beam can start to agree with its chords.
+            if (after[i].direction !== undefined && now[i][2] === old[i][2] && isLinked(i)) continue
             if (!links || !(copied[place(i)] || []).some(function(change) { return matches(i, change, true) })) return false
         }
     }

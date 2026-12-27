@@ -240,6 +240,24 @@ CASES = {
         type("L")
         check(atEnd && letters() === "rR", "redo " + letters())
         """),
+    # Changing one chord makes a linked automatic beam agree with its chords.
+    "linkedagree": (
+        chord() + chord(MID) + chord(MID) + chord(MID) + REST, """
+        curScore.startCmd("Link a staff")
+        curScore.appendLinkedStaff(curScore.staves[0], curScore.parts[0])
+        curScore.endCmd()
+        tabs.currentIndex = 1
+        select(0, 1920, 0, 1)
+        applyButton.clicked()
+        check(showingResult && notice.indexOf("4 changed") === 0, "up")
+        curScore.startCmd("Set one chord")
+        chords()[1].stemDirection = Direction.DOWN
+        curScore.endCmd()
+        loadScore()
+        check(preview.changes.length === 1, "one to change " + preview.changes.length)
+        applyButton.clicked()
+        check(showingResult && notice.indexOf("1 changed") === 0, "one changed")
+        """),
 }
 
 
