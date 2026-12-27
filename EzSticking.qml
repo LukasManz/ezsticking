@@ -9,8 +9,8 @@ import "Batch.js" as Batch
 MuseScore {
     id: root
     title: "EzSticking"
-    description: "Style percussion stickings, set stem direction or position accents across a score."
-    version: "0.3.5"
+    description: "Style percussion stickings, set stem direction or position accents in a selection or entire score."
+    version: "0.5.0"
     pluginType: "dialog"
     categoryCode: "composing-arranging-tools"
     requiresScore: true
@@ -27,6 +27,8 @@ MuseScore {
     onDirectionChanged: notice = ""
     property int mode: 0
     property var sourceScore: null
+    property var scope: null
+    readonly property bool needsRange: !entireScore.checked && !scope
     property var rows: []
     property string snapshot: ""
     // One { score, tab, before, after } per Apply. Reassign it, since push
@@ -54,12 +56,12 @@ MuseScore {
         return ""
     }
     readonly property var preview: {
-        if (issue || validation || !rows.length) return null
+        if (needsRange || issue || validation || !rows.length) return null
         return makePlan(rows)
     }
 
     function makePlan(current) {
-        if (stems) return Styles.planStems(current, direction)
+        if (stems) return Styles.planStems(current, direction, scope ? inside : null)
         if (accents) return Styles.planAccents(current, anchor)
         return Styles.plan(current, mode, resizeText ? base : null, extra)
     }
@@ -70,7 +72,7 @@ MuseScore {
 
     function readScore() {
         if (!curScore) throw new Error("Open a score to use EzSticking.")
-        if (Scan.isPart(curScore)) throw new Error("Open the full score to edit all staves.")
+        if (Scan.isPart(curScore)) throw new Error("Open the full score to use EzSticking.")
         return stems ? Scan.stems(curScore) : accents ? Scan.accents(curScore) : Scan.scan(curScore)
     }
 
@@ -86,14 +88,34 @@ MuseScore {
         }
     }
 
+    function readScope() {
+        return curScore && !entireScore.checked ? Scan.selectionScope(curScore) : null
+    }
+
+    function changed() {
+        return curScore ? !sourceScore || !curScore.is(sourceScore)
+            || JSON.stringify(scope) !== JSON.stringify(readScope()) : !!sourceScore
+    }
+
+    function inside(row) {
+        return Scan.inScope(row, scope)
+    }
+
+    function targets(current) {
+        if (entireScore.checked) return current
+        return current.filter(inside)
+    }
+
     function refresh(current) {
         checkMap()
         sourceScore = curScore
+        scope = readScope()
         snapshot = Batch.snapshot(current)
         // Bind controls to plain values. The host properties lack change
         // signals, and live wrappers may expire before the next preview.
-        rows = current.map(function(row) {
-            if (stems) return { direction: row.direction, beamDirection: row.beamDirection }
+        rows = targets(current).map(function(row) {
+            if (stems) return { beamSpan: row.beamSpan, track: row.track, tick: row.tick,
+                                direction: row.direction, beamDirection: row.beamDirection }
             if (accents) return { anchor: row.anchor, glyph: row.glyph, reason: row.reason }
             return { element: { text: row.element.text, fontSize: row.element.fontSize },
                      accent: row.accent, marcato: row.marcato, reason: row.reason }
@@ -104,11 +126,30 @@ MuseScore {
         loadScore()
     }
 
+    Timer {
+        id: selectionTimer
+        interval: 330
+        repeat: true
+        running: !entireScore.checked
+        onTriggered: {
+            try {
+                if (root.changed()) root.loadScore()
+            } catch (error) {
+                root.issue = error.message
+            }
+        }
+    }
+
     function loadScore() {
+        rows = []
+        sourceScore = curScore
+        scope = null
         notice = ""
         issue = ""
         mapWarning = ""
         try {
+            // Keep the range even if the scan fails, or the timer retries forever.
+            scope = readScope()
             refresh(readScore())
         } catch (error) {
             issue = error.message
@@ -119,13 +160,13 @@ MuseScore {
         if (!preview || !preview.changes.length) return
         try {
             var current = readScore()
-            if (!curScore.is(sourceScore) || snapshot !== Batch.snapshot(current)) {
+            if (changed() || snapshot !== Batch.snapshot(current)) {
                 refresh(current)
                 showingResult = false
-                notice = "Score changed. Review the updated counts before applying."
+                notice = "Score or selection changed. Review the updated counts before applying."
                 return
             }
-            var plan = makePlan(current)
+            var plan = makePlan(targets(current))
             var count
             try {
                 count = Batch.apply(curScore, plan.changes)
@@ -222,7 +263,33 @@ MuseScore {
                 ColumnLayout {
                     width: scroller.availableWidth
                     spacing: 12
-                    Label { text: "Entire score  ·  All staves and voices" }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        RowLayout {
+                            Label { text: "Apply to" }
+                            RadioButton {
+                                id: selectionOnly
+                                text: "Selection"
+                                checked: true
+                            }
+                            RadioButton {
+                                id: entireScore
+                                text: "Entire score"
+                                onCheckedChanged: root.loadScore()
+                            }
+                        }
+                        Label {
+                            id: rangeLabel
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                            visible: !root.issue
+                            text: entireScore.checked ? "All staves and voices"
+                                : root.scope ? root.scope.label
+                                : "Select measures in the score, or choose Entire score."
+                        }
+                    }
                     ColumnLayout {
                         visible: !!root.mapWarning
                         Layout.fillWidth: true
@@ -268,7 +335,7 @@ MuseScore {
                         Label {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            text: "Includes beamed notes and grace notes, with or without stickings. Stems up and Stems down also set automatic stems. Automatic returns every stem to MuseScore's own placement."
+                            text: "Includes beamed notes and grace notes, with or without stickings. Stems up and Stems down also set automatic stems. Automatic returns stems to MuseScore's own placement."
                         }
                     }
                     ColumnLayout {
@@ -281,7 +348,7 @@ MuseScore {
                         Label {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            text: "Includes accents, marcatos, staccatos, tenutos and their combinations, on grace notes too, with or without stickings. MuseScore keeps staccatos and tenutos close to the note, so they can sit inside the staff. Automatic returns every mark to MuseScore's own placement."
+                            text: "Includes accents, marcatos, staccatos, tenutos and their combinations, on grace notes too, with or without stickings. MuseScore keeps staccatos and tenutos close to the note, so they can sit inside the staff. Automatic returns marks to MuseScore's own placement."
                         }
                     }
                     ColumnLayout {
@@ -376,7 +443,7 @@ MuseScore {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 visible: text.length > 0
-                text: root.issue || root.validation || root.notice || (root.rows.length ? "" :
+                text: root.issue || root.validation || root.notice || (root.needsRange || root.rows.length ? "" :
                     root.stems ? "No stems found." : root.accents ? "No accents, marcatos, staccatos or tenutos found." : "No stickings found. Select a note and choose Add → Text → Sticking.")
                 font.bold: true
             }

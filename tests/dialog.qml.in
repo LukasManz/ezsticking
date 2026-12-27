@@ -83,7 +83,80 @@ function testPostCommit() {
     console.log("EzSticking passed postcommit")
 }
 
+function selectBlock(start, end, first, last) {
+    curScore.startCmd("Select range")
+    var selected = curScore.selection.selectRange(start, end, first, last)
+    curScore.endCmd()
+    check(selected, "select range")
+}
+
+function testSelection() {
+    selectBlock(0, 480, 0, 1)
+    selectionTimer.triggered()
+    check(rangeLabel.text.indexOf("Upper") >= 0 && rangeLabel.text.indexOf("1") >= 0
+          && preview.changes.length === 1 && rows.length === 1, "live label and partial measure")
+    selectBlock(1920, curScore.lastSegment.tick + 1, 1, 2)
+    applyButton.clicked()
+    check(!hasApplied && notice && rangeLabel.text.indexOf("Lower") >= 0
+          && rows.length === 1 && applyButton.enabled, "stale range ending at score end")
+    selectBlock(0, 480, 0, 1)
+    selectionTimer.triggered()
+    for (var tabIndex = 0; tabIndex < 3; ++tabIndex) {
+        tabs.currentIndex = tabIndex
+        check(rows.length === 1 && preview.changes.length === 1, "shared scope " + tabIndex)
+        applyButton.clicked()
+        selectionTimer.triggered()
+        check(showingResult && notice.indexOf("1 changed") === 0, "verified partial edit " + tabIndex)
+    }
+    tabs.currentIndex = 0
+    var saved = stickingState()
+    modeChoices.itemAt(1).clicked()
+    undoBefore = saved
+    applyButton.clicked()
+    check(showingResult && notice.indexOf("1 changed") === 0, "selected sticking applied")
+    selectBlock(1920, curScore.lastSegment.tick + 1, 1, 2)
+    selectionTimer.triggered()
+    undoButton.clicked()
+    selectionTimer.triggered()
+    check(notice === "Last Apply undone." && rangeLabel.text.indexOf("Lower") >= 0 && applied.length === 3, "undo outside the selection")
+    modeChoices.itemAt(0).clicked()
+    selectBlock(0, 480, 0, 1)
+    selectionTimer.triggered()
+    fault = function() { throw new Error("Simulated scan failure") }
+    loadScore()
+    check(issue && !changed(), "a failed scan is not retried")
+    loadScore()
+    check(!issue && rows.length === 1, "scan recovers")
+    curScore.startCmd("Clear range")
+    curScore.selection.clear()
+    curScore.endCmd()
+    selectionTimer.triggered()
+    check(needsRange && !applyButton.enabled && !notice, "cleared range")
+    console.log("EzSticking passed selected")
+}
+
 function testDialog() {
+    var name = curScore.scoreName.split(".")[0]
+    check(needsRange && !applyButton.enabled && !preview && selectionTimer.running, "safe default")
+    if (name === "control") return
+    if (name === "selected") return testSelection()
+    if (name === "bare") {
+        selectBlock(0, 240, 0, 1)
+        tabs.currentIndex = 1
+        check(!applyButton.enabled && preview.skipped === 1
+              && previewLabel.text.indexOf("Beam extends outside") >= 0, "cut beam")
+        selectBlock(0, 960, 0, 1)
+        selectionTimer.triggered()
+        check(preview.changes.length === 4 && !preview.skipped, "complete beam")
+        tabs.currentIndex = 0
+    }
+    if (name === "swapped") {
+        selectBlock(0, 480, 0, 1)
+        selectionTimer.triggered()
+    } else {
+        entireScore.checked = true
+        check(!selectionTimer.running && !needsRange, "entire score")
+    }
     if (curScore.scoreName.split(".")[0] === "postcommit") return testPostCommit()
     if (curScore.scoreName.split(".")[0] === "swapped") {
         // A mismatched drum map warns and blocks Apply but leaves every

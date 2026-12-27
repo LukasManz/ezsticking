@@ -1,16 +1,16 @@
 # EzSticking | MuseScore 4 plugin specification
 
-**Status** — Version 0.3.5 · **First test target** — MuseScore Studio 4.7.4 on macOS
+**Status** — Version 0.5.0 · **Test target** — MuseScore Studio 4.7.8 on macOS
 
 A percussion arranger can restyle every supported sticking in the open score in one operation. The plugin keeps the written hands and rhythms intact. Changing a style takes one choice and one click, with one Undo to restore the original score.
 
 ## Stem direction
 
-The **Stem direction** tab sets all existing stems in the full score to **Stems up**, **Stems down** or **Automatic (MuseScore default)**, independent of sticking text and size settings. Count one per chord across all staves and voices, including grace notes. Ignore rests and stemless chords. Set the direction explicitly on chords and shared beams. For up and down, an automatic direction counts as a change. Automatic returns chords and shared beams to automatic direction, including ones set by hand. Preview counts, stale score detection, percussion checks and one undo command per Apply also apply here.
+The **Stem direction** tab sets all existing stems in the chosen range or entire score to **Stems up**, **Stems down** or **Automatic (MuseScore default)**, independent of sticking text and size settings. Count one per chord across the targeted staves and voices, including grace notes. Ignore rests and stemless chords. Skip and count selected stems whose beam extends outside the selection, including onto hidden staves. Set the direction explicitly on chords and shared beams. For up and down, an automatic direction counts as a change. Automatic returns chords and shared beams to automatic direction, including ones set by hand. Preview counts, stale score detection, percussion checks and one undo command per Apply also apply here.
 
 ## Accent position
 
-The **Accent position** tab puts every accent, marcato, staccato and tenuto in the full score above or below the staff, or returns it to **Automatic (MuseScore default)**, independent of stickings. Include their combined glyphs, on main and grace chords in all staves and voices. Leave other articulations, such as staccatissimo, alone. Accept MuseScore's layout of staccatos and tenutos close to the note, which can fall inside the staff. Set the articulation anchor to the chosen side, or to automatic, and return the direction to automatic, since direction swaps the glyph without moving it. Preserve manual offsets. Skip and count marks that cannot be read. If MuseScore lacks a required articulation symbol, disable this tab, name the symbol and leave the other tabs usable. Preview counts, stale score detection, percussion checks and one undo command per Apply also apply here.
+The **Accent position** tab puts every accent, marcato, staccato and tenuto in the chosen range or entire score above or below the staff, or returns it to **Automatic (MuseScore default)**, independent of stickings. Include their combined glyphs, on main and grace chords in all targeted staves and voices. Leave other articulations, such as staccatissimo, alone. Accept MuseScore's layout of staccatos and tenutos close to the note, which can fall inside the staff. Set the articulation anchor to the chosen side, or to automatic, and return the direction to automatic, since direction swaps the glyph without moving it. Preserve manual offsets. Skip and count marks that cannot be read. If MuseScore lacks a required articulation symbol, disable this tab, name the symbol and leave the other tabs usable. Preview counts, stale score detection, percussion checks and one undo command per Apply also apply here.
 
 ## Four styles
 
@@ -27,8 +27,8 @@ Bold illustrates larger type in this table. The plugin never toggles bold. **Lar
 
 ## User flow
 
-1. Open a score and run **Plugins → EzSticking**. No selection is required.
-2. The dialog shows **Entire score · All staves and voices** even when a passage is selected. Choose one of the four styles. Show a short example with accent marks above the affected strokes.
+1. Open a score and run **Plugins → EzSticking**. The window opens with or without a selection.
+2. Default to **Selection** on all tabs. Follow range changes while the window is open and show staff names and measures. Disable Apply without a range unless **Entire score** is chosen. Choose one of the four styles. Show a short example with accent marks above the affected strokes.
 3. In the first three modes, enable **Set a common text size** to set all eligible letters to the base size. Otherwise preserve existing sizes. In **Larger accents**, show the base, editable increase and computed total. Accept 1–100 pt in 0.1 pt steps, with at least 0.1 pt of increase and at most 100 pt total. Disable Apply on invalid input.
 4. Before writing, show counts for elements that would change, already match, or would be skipped. Include routine skips for unsupported text and missing chords in the count only. Show reasons for other skips. Disable Apply when nothing would change. Cancel closes without edits.
 5. **Apply** updates the score in a single undoable operation and reports the actual counts. After committing, read the score again and compare every element with the intended edit before reporting success. If the score differs, say the edit was applied, suggest Undo and show counts for the current score. If it cannot be read, say the same and show no counts. On all three tabs, keep the controls available for another Apply. Each batch has its own undo command. The dialog's **Undo** reverses its last Apply, one per click, and refreshes the preview. If the score has changed since that Apply, keep the newer edits and refer the user to Undo in MuseScore. Close leaves applied changes in the score. Leave saving to the user.
@@ -39,7 +39,7 @@ If no score is open, prompt the user to open one. If no native stickings exist, 
 
 These rules apply to all four styles.
 
-- **Scope.** Process the active full score from first to last measure, including hidden staves. Visit written music once, regardless of playback repeats. A selection never narrows the operation. If launched from a linked part, ask the user to open the full score. Let MuseScore handle linked updates.
+- **Scope.** Share one scope across tabs. Selection includes all voices on visible staves in a contiguous range, from the first selected tick up to the exclusive end tick or score end. Grace notes follow their parent. Entire score includes hidden staves. Visit written music once, regardless of playback repeats. Check drum maps and verify results across the full score in both modes. If launched from a linked part, ask the user to open the full score. Let MuseScore handle linked updates.
 - **Identity.** Only process native Sticking elements created through **Add → Text → Sticking** or their equivalent. Ignore lyrics, fingerings, staff text and other text even when they contain only R or L. Never search and replace across all score text.
 - **Content.** Accept one plain `R`, `L`, `r` or `l` with optional surrounding whitespace. Preserve whitespace. Skip and count unsupported native entries such as `RL`, `(R)`, `R/L`, empty text, inline symbols and mixed formatting. A multi-letter label may describe several strokes with different accents.
 - **Formatting.** Preserve font family, weight, italics, placement, offsets, visibility, color and style association. Change only letter case and, where requested, element size. Leave global styles, notes, articulations and playback untouched when applying a sticking style. MuseScore may reflow the layout.
@@ -65,7 +65,7 @@ Build a local QML plugin with JavaScript transformation logic. Verify the follow
 | Preserve formatting | Round-trip case and point-size edits on a disposable score. Confirm formatting and links survive save and reopen, and a second run still recognizes resized letters. |
 | Protect edits | Confirm one Undo and Redo cover the whole batch. Test rollback after a forced mid-batch failure and verify no partial changes remain. |
 
-Keep scanning, deciding and writing separate. Build a read-only change list for the preview. On Apply, verify the score and proposed edits still match the preview. If anything changed, refresh the preview and require a new Apply. Write only differences. If a required capability is unavailable, disable the affected operation and explain why. Never silently substitute a different style.
+Keep scanning, deciding and writing separate. Build a read-only change list for the preview. On Apply, verify the selection, score and proposed edits still match the preview. If anything changed, refresh the preview and require a new Apply. Write only differences. If a required capability is unavailable, disable the affected operation and explain why. Never silently substitute a different style.
 
 ## Acceptance tests
 
@@ -74,7 +74,9 @@ Create a small reference score with the four-stroke pattern above, a second staf
 | Test | Expected result |
 | --- | --- |
 | Run each style from the original pattern | Case and size match the example table, including the last stroke. |
-| Select only measure 1 in a multi-measure score | Eligible stickings in later measures and on other staves also change. |
+| Select only measure 1 in a multi-measure score | Only eligible elements in the selected staves and measure change. |
+| Change the selection just before Apply | Refresh the counts and require another click. |
+| Select part of a beam | Skip selected stems on that beam and show the reason. |
 | Put an accent in one of two simultaneous voices | Only the matching voice receives emphasis. An ambiguous sticking is skipped in accent modes. |
 | Compare regular accent, marcato, combined accent-staccato, tenuto and a dynamic | Regular accents and marcatos receive emphasis in both modes. Moving a mark below the chord does not change the result. |
 | Mix native R, staff-text R, lyric L and native RL | Only native R is eligible. RL contributes one skip. Unrelated text contributes no counts. |
@@ -85,7 +87,7 @@ Create a small reference score with the four-stroke pattern above, a second staf
 
 ## Deferred features
 
-Selection-only processing, automatic sticking generation, grouped hands, feet, conversion of legacy text and live formatting during note entry are deferred.
+Automatic sticking generation, grouped hands, feet, conversion of legacy text and live formatting during note entry are deferred.
 
 ## References
 

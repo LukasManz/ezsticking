@@ -12,7 +12,7 @@ const NAMES = ["Accent", "Marcato", "Staccato", "Tenuto", "AccentStaccato", "Ten
 const ids = () => Object.fromEntries(NAMES.map((name, i) => [name, 100 + i]))
 
 function load(SymId, Direction = { AUTO: 0 }) {
-    return vm.runInNewContext(source + "\n({ isPart, scan, stems, accents, plan, planStems, planAccents })",
+    return vm.runInNewContext(source + "\n({ isPart, selectionScope, inScope, scan, stems, accents, plan, planStems, planAccents })",
         { Element: { CHORD: 7, STICKING: 8 }, SymId, Direction })
 }
 
@@ -212,4 +212,99 @@ test("a missing marcato identifier blocks unresolved emphasis in both modes", ()
     assert.equal(plan(rows, 3, 9, 1).skipped, 1)
     assert.equal(plan(rows, 2, null).skipped, 1)
     assert.equal(plan(scan(score([mark()])), 3, 9, 1).skipped, 0)
+})
+
+// Four measures of two segments, 480 ticks each, over four staves.
+function selected(from, to, props = {}, shown = [true, true, true, true]) {
+    const list = Array.from({ length: 8 }, (_, i) => ({ tick: i * 480, parent: { no: Math.floor(i / 2) } }))
+    list.forEach((segment, i) => { segment.prev = list[i - 1] || null })
+    return { lastSegment: list[7], staves: shown.map((show, i) =>
+        ({ show, part: { show: true, partName: ["Flute", "Snare Line", "Bass Line", "Cymbal Line"][i] } })),
+        selection: { isRange: true, startStaff: 1, endStaff: 4, startSegment: list[from],
+            endSegment: to === null ? null : list[to], ...props } }
+}
+const plain = value => JSON.parse(JSON.stringify(value))
+
+test("a range becomes a plain scope with exclusive ends and a label", () => {
+    const { selectionScope } = load(ids())
+    assert.deepEqual(plain(selectionScope(selected(2, 6))), { startTick: 960, endTick: 2880,
+        startStaff: 1, endStaff: 4, hidden: [], label: "Snare Line \u2013 Cymbal Line, m. 2\u20133" })
+    assert.equal(selectionScope(selected(2, 3, { endStaff: 2 })).label, "Snare Line, m. 2")
+    const open = selectionScope(selected(6, null))
+    assert.equal(open.endTick, Infinity)
+    assert.equal(open.label, "Snare Line \u2013 Cymbal Line, m. 4")
+})
+
+test("the label never hides a different staff between two that share a name", () => {
+    const { selectionScope } = load(ids())
+    const host = selected(2, 4)
+    host.staves[3].part.partName = "Snare Line"
+    assert.equal(selectionScope(host).label, "Snare Line \u2013 Snare Line, m. 2")
+    host.staves[2].part.partName = "Snare Line"
+    assert.equal(selectionScope(host).label, "Snare Line, m. 2")
+})
+
+test("an end segment behind a clef change does not add a measure to the label", () => {
+    const { selectionScope } = load(ids())
+    const host = selected(2, 4)
+    const end = host.selection.endSegment
+    end.prev = { tick: end.tick, parent: end.parent, prev: end.prev }
+    assert.match(selectionScope(host).label, /m\. 2$/)
+})
+
+test("hidden staves and hidden parts are listed and left out of the label", () => {
+    const { selectionScope } = load(ids())
+    const host = selected(2, 4, {}, [false, true, false, true])
+    host.staves[3].part.show = false
+    const scope = selectionScope(host)
+    assert.deepEqual(plain(scope.hidden), [2, 3])
+    assert.equal(scope.label, "Snare Line, m. 2")
+    assert.equal(selectionScope(selected(2, 4, {}, [true, false, false, false])), null)
+})
+
+test("missing, note-only, empty and unreadable selections have no scope", () => {
+    const { selectionScope } = load(ids())
+    for (const props of [{ isRange: false }, { isRange: undefined }, { startSegment: null },
+        { endSegment: undefined }, { endSegment: {} }, { startStaff: undefined }, { endStaff: 1 }, { endStaff: 5 }])
+        assert.equal(selectionScope(selected(2, 4, props)), null, Object.keys(props)[0])
+    assert.equal(selectionScope(selected(4, 4)), null)
+    assert.equal(selectionScope(selected(2, 4, {}, [true, true, undefined, true])), null)
+    for (const missing of ["selection", "staves"])
+        assert.equal(selectionScope({ ...selected(2, 4), [missing]: undefined }), null)
+})
+
+test("rows are in scope by start tick and visible staff only", () => {
+    const { inScope } = load(ids())
+    const scope = { startTick: 480, endTick: 960, startStaff: 1, endStaff: 4, hidden: [2] }
+    for (const [tick, track, expected] of [[480, 4, true], [959, 7, true], [479, 4, false], [960, 4, false],
+        [480, 3, false], [480, 8, false], [480, 12, true], [480, 16, false], [480, -1, false],
+        [undefined, 4, false], [480, undefined, false]])
+        assert.equal(inScope({ tick, track }, scope), expected, tick + ":" + track)
+    assert.equal(inScope({ tick: 480, track: 4 }, null), false)
+})
+
+test("every scan carries tracks, including grace notes", () => {
+    const { scan, stems, accents } = load(ids())
+    const host = tracks({ annotations: [sticking(5)], items: { 5: chord({ articulations: [mark()],
+        graceNotes: [chord({ articulations: [mark()] })] }) } })
+    assert.equal(scan(host)[0].track, 5)
+    for (const rows of [stems(host), accents(host)])
+        assert.deepEqual(Array.from(rows, row => row.track), [5, 5])
+})
+
+test("beam spans list every member, resolve grace parents and fail safely", () => {
+    const { stems, planStems, inScope } = load(ids())
+    const segment = tick => ({ tick })
+    const span = elements => stems(tracks({ items: [chord({ beam: { stemDirection: 0, elements } })] }))[0].beamSpan
+    assert.deepEqual(plain(span([{ track: 0, parent: segment(0) }, { track: 4, parent: segment(240) }])),
+        [{ tick: 0, track: 0 }, { tick: 240, track: 4 }])
+    assert.deepEqual(plain(span([{ track: 1, parent: { parent: segment(480) } }])), [{ tick: 480, track: 1 }])
+    for (const elements of [undefined, [], [null], [{ track: 0 }], [{ parent: segment(0) }]])
+        assert.equal(span(elements), null)
+    assert.equal(stems(tracks({ items: [chord()] }))[0].beamSpan, null)
+
+    const unreadable = stems(tracks({ items: [chord({ beam: { stemDirection: 0 } })] }))
+    const scope = { startTick: 0, endTick: 480, startStaff: 0, endStaff: 1, hidden: [] }
+    assert.equal(planStems(unreadable, 1, member => inScope(member, scope)).reasons["Cannot read beam"], 1)
+    assert.equal(planStems(unreadable, 1, null).changes.length, 1)
 })

@@ -16,11 +16,13 @@ def run(home):
     qml = qml.replace('pluginType: "dialog"', 'pluginType: "plugin"')
     qml = qml.replace("        loadScore()", "        loadScore()\n        try { testDialog() } catch (error) { console.error(error) }", 1)
     qml = qml.replace("    onRun: {", (HERE / "dialog.qml.in").read_text() + "\n    onRun: {")
-    qml = qml.replace("issue = error.message", "console.error(error, error.stack)\n            issue = error.message")
+    qml = qml.replace("            issue = error.message", "            console.error(error, error.stack)\n            issue = error.message")
     assert qml.count("var after = readScore()") == 1
     qml = qml.replace("var after = readScore()", "var after = testRescan()")
     # The CLI has no open notation to undo. Simulate it in dialog.qml.in.
     qml = qml.replace("cmd(", "testCmd(")
+    assert qml.count("refresh(readScore())") == 1
+    qml = qml.replace("refresh(readScore())", "refresh(testRescan())")
     source = home / "dialog.mscx"
     output = home / "dialog.mscz"
     shutil.copy(HERE / "fixtures/stickings.mscx", source)
@@ -36,12 +38,33 @@ def run(home):
     shutil.copy(HERE / "fixtures/drums.mscx", swapped)
     postcommit = home / "postcommit.mscx"
     shutil.copy(HERE / "fixtures/stickings.mscx", postcommit)
+    for name in ("control", "selected"):
+        shutil.copy(source, home / (name + ".mscx"))
     log = launch(home, [
+        {"in": str(home / "control.mscx"), "out": str(home / "control.mscz")},
+        {"in": str(home / "selected.mscx"), "out": str(home / "selected.mscz")},
         {"in": str(source), "out": str(output)},
         {"in": str(bare), "out": str(home / "bare.mscz")},
         {"in": str(swapped), "out": str(home / "swapped.mscz")},
         {"in": str(postcommit), "out": str(home / "postcommit.mscz")},
     ], qml)
+    assert "EzSticking passed selected" in log, [line for line in log.splitlines() if "Error" in line]
+
+    def untouched(name):
+        with ZipFile(home / (name + ".mscz")) as archive:
+            score = ET.fromstring(archive.read(name + ".mscx"))
+        upper, lower = score.findall("./Score/Staff")
+        # Fresh conversions get different element IDs.
+        for parent in score.iter():
+            for eid in parent.findall("eid"):
+                parent.remove(eid)
+        voice = upper.find("Measure/voice")
+        for tag in ("Sticking", "Chord"):
+            voice.remove(voice.find(tag))
+        return ET.tostring(upper), ET.tostring(lower)
+
+    assert untouched("control") == untouched("selected")
+    verify(home / "selected.mscz", ["R", "L", "R", "l", "RL", "L", "r"], [10] * 7)
     assert "EzSticking passed postcommit" in log, [line for line in log.splitlines() if "Error" in line]
     assert "EzSticking passed swapped" in log, [line for line in log.splitlines() if "Error" in line]
     assert "EzSticking passed bare" in log, [line for line in log.splitlines() if "Error" in line]
