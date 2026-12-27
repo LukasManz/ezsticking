@@ -15,19 +15,23 @@ MuseScore {
     categoryCode: "composing-arranging-tools"
     requiresScore: true
     width: 460
-    height: Math.max(500, Math.min(frame.implicitHeight + 40, Screen.desktopAvailableHeight - 80))
+    // Keep this constant. MuseScore sizes the window once, when the plugin loads.
+    height: 560
 
     property int tab: 0
     readonly property bool stems: tab === 1
     readonly property bool accents: tab === 2
-    readonly property int anchor: below.checked ? 1 : 0
+    readonly property int anchor: autoAnchor.checked ? 2 : below.checked ? 1 : 0
     onAnchorChanged: notice = ""
-    readonly property int direction: down.checked ? Direction.DOWN : Direction.UP
+    readonly property int direction: autoStems.checked ? Direction.AUTO : down.checked ? Direction.DOWN : Direction.UP
     onDirectionChanged: notice = ""
     property int mode: 0
     property var sourceScore: null
     property var rows: []
     property string snapshot: ""
+    // One { score, tab, before, after } per Apply. Reassign it, since push
+    // does not notify bindings.
+    property var applied: []
     property string issue: ""
     property string notice: ""
     property string mapWarning: ""
@@ -138,11 +142,14 @@ MuseScore {
             // Re-read the actual markup written by MuseScore. A size edit
             // can add inline tags that the next pass needs to preserve.
             var verified
+            var before = snapshot
             try {
                 var after = readScore()
                 verified = Batch.verify(snapshot, current, plan.changes, after)
                 refresh(after)
+                applied = applied.concat([{ score: curScore, tab: tab, before: before, after: snapshot }])
             } catch (error) {
+                applied = []
                 rows = []
                 issue = "The edit was applied, but EzSticking could not check the result. "
                     + "Review the score and use Undo if needed.\n" + error.message
@@ -154,6 +161,33 @@ MuseScore {
                 : "The edit was applied, but the score does not match the preview. "
                     + "Review the score and use Undo if needed. The counts now show the current score."
         } catch (error) {
+            issue = error.message
+        }
+    }
+
+    function undoApply() {
+        var entry = applied[applied.length - 1]
+        showingResult = false
+        tabs.currentIndex = entry.tab
+        try {
+            if (curScore && curScore.is(entry.score) && Batch.snapshot(readScore()) === entry.after) {
+                cmd("action://notation/undo")
+                var current = readScore()
+                if (Batch.snapshot(current) === entry.before) {
+                    applied = applied.slice(0, -1)
+                    hasApplied = applied.length > 0
+                    refresh(current)
+                    notice = "Last Apply undone."
+                    return
+                }
+                // That was a newer edit outside these rows. Put it back.
+                cmd("action://notation/redo")
+            }
+            applied = []
+            loadScore()
+            notice = "The score changed since the last Apply. Use Undo in MuseScore instead."
+        } catch (error) {
+            applied = []
             issue = error.message
         }
     }
@@ -230,10 +264,11 @@ MuseScore {
                         Layout.fillWidth: true
                         RadioButton { text: "Stems up"; checked: true }
                         RadioButton { id: down; text: "Stems down" }
+                        RadioButton { id: autoStems; text: "Automatic (MuseScore default)" }
                         Label {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            text: "Includes beamed notes and grace notes, with or without stickings. Automatic stems will be set to the chosen direction."
+                            text: "Includes beamed notes and grace notes, with or without stickings. Stems up and Stems down also set automatic stems. Automatic returns every stem to MuseScore's own placement."
                         }
                     }
                     ColumnLayout {
@@ -242,10 +277,11 @@ MuseScore {
                         Layout.fillWidth: true
                         RadioButton { text: "All above staff"; checked: true }
                         RadioButton { id: below; text: "All below staff" }
+                        RadioButton { id: autoAnchor; text: "Automatic (MuseScore default)" }
                         Label {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            text: "Includes accents, marcatos, staccatos, tenutos and their combinations, on grace notes too, with or without stickings. MuseScore keeps staccatos and tenutos close to the note, so they can sit inside the staff."
+                            text: "Includes accents, marcatos, staccatos, tenutos and their combinations, on grace notes too, with or without stickings. MuseScore keeps staccatos and tenutos close to the note, so they can sit inside the staff. Automatic returns every mark to MuseScore's own placement."
                         }
                     }
                     ColumnLayout {
@@ -365,6 +401,12 @@ MuseScore {
             RowLayout {
                 id: buttons
                 Layout.fillWidth: true
+                Button {
+                    id: undoButton
+                    text: "Undo"
+                    enabled: root.applied.length > 0
+                    onClicked: root.undoApply()
+                }
                 Item { Layout.fillWidth: true }
                 Button {
                     text: root.hasApplied || root.issue ? "Close" : "Cancel"

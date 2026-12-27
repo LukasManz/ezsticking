@@ -11,7 +11,8 @@ MuseScore {
     }
     onRun: {
         var test = curScore.scoreName.split(".")[0]
-        var anchor = test === "below" ? 1 : 0
+        var anchor = test === "below" ? 1 : test === "auto" ? 2 : 0
+        if (test === "auto") Batch.apply(curScore, Styles.planAccents(Scan.accents(curScore), 1).changes)
         var plan = Styles.planAccents(Scan.accents(curScore), anchor)
         check(plan.changes.length + plan.unchanged === 18, "18 marks, no staccatissimo")
         if (test === "rollback") {
@@ -30,6 +31,10 @@ MuseScore {
             // Staff-relative position in spaces. The staff spans 0 to 4.
             for (var i = 0; i < rows.length; ++i) {
                 var mark = rows[i].element
+                if (test === "auto") {
+                    check(mark.articulationAnchor === 2, "automatic anchor " + i)
+                    continue
+                }
                 var y = mark.posY
                 var note = mark.parent.notes[0].posY
                 check(anchor ? y > note : y < note, test + " side " + i + " at " + y + ", note " + note)
