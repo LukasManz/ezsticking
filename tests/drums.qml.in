@@ -1,0 +1,69 @@
+import QtQuick
+import MuseScore 3.0
+import "Scan.js" as Scan
+import "Styles.js" as Styles
+import "Batch.js" as Batch
+
+MuseScore {
+    title: "EzSticking percussion regression"
+    function notes() {
+        var result = []
+        for (var seg = curScore.firstSegment(); seg; seg = seg.next) {
+            var chord = seg.elementAt(0)
+            if (!chord || chord.type !== Element.CHORD) continue
+            for (var i = 0; i < chord.notes.length; ++i) {
+                var note = chord.notes[i]
+                result.push([note.pitch, note.headGroup, note.line, note.posY])
+            }
+        }
+        return JSON.stringify(result)
+    }
+    // MuseScore re-derives percussion geometry at endCmd. Introduce a
+    // temporary mismatch inside a setup command and roll it back afterwards.
+    function conflict(field, plan) {
+        var note
+        for (var seg = curScore.firstSegment(); seg; seg = seg.next) {
+            var chord = seg.elementAt(0)
+            if (chord && chord.type === Element.CHORD) note = chord.notes[0]
+        }
+        var started = false
+        var blocked = false
+        var probe = {
+            parts: curScore.parts,
+            firstSegment: function() { return curScore.firstSegment() },
+            startCmd: function() { started = true; throw new Error("Unexpected command") }
+        }
+        curScore.startCmd("Simulate an inconsistent drum map")
+        try {
+            note[field] = 1
+            if (note[field] !== 1) throw new Error("Failed to simulate " + field)
+            try {
+                Batch.apply(probe, plan.changes)
+            } catch (error) {
+                blocked = error.message.indexOf("drum map") !== -1
+            }
+            if (!blocked || started) throw new Error("Unsafe " + field + " was not blocked")
+        } finally {
+            curScore.endCmd(true)
+        }
+    }
+
+    onRun: {
+        var name = curScore.scoreName.split(".")[0]
+        var before = notes()
+        if (name === "stems") {
+            var stems = Styles.planStems(Scan.stems(curScore), Direction.DOWN)
+            Batch.apply(curScore, stems.changes)
+        } else if (name !== "control") {
+            var mode = name === "line" || name === "headGroup" ? 3 : Number(name.slice(-1))
+            var plan = Styles.plan(Scan.scan(curScore), mode, 11, 2)
+            if (plan.changes.length !== 4) throw new Error("Expected four stickings")
+            if (name === "line" || name === "headGroup")
+                conflict(name, plan)
+            else
+                Batch.apply(curScore, plan.changes)
+        }
+        if (before !== notes()) throw new Error("Percussion notes changed")
+        console.log("Drums passed", name, before)
+    }
+}

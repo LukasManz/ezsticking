@@ -1,0 +1,46 @@
+import QtQuick
+import MuseScore 3.0
+import "Scan.js" as Scan
+import "Styles.js" as Styles
+import "Batch.js" as Batch
+
+MuseScore {
+    title: "EzSticking accent position tests"
+    function check(ok, name) {
+        if (!ok) throw new Error("Accent check failed: " + name)
+    }
+    onRun: {
+        var test = curScore.scoreName.split(".")[0]
+        var anchor = test === "below" ? 1 : 0
+        var plan = Styles.planAccents(Scan.accents(curScore), anchor)
+        check(plan.changes.length + plan.unchanged === 18, "18 marks, no staccatissimo")
+        if (test === "rollback") {
+            // Fail on the last write, after real score mutations.
+            plan.changes[plan.changes.length - 1].element = null
+            var failed = false
+            try {
+                Batch.apply(curScore, plan.changes)
+            } catch (error) {
+                failed = true
+            }
+            check(failed, "write failure")
+        } else {
+            Batch.apply(curScore, plan.changes)
+            var rows = Scan.accents(curScore)
+            // Staff-relative position in spaces. The staff spans 0 to 4.
+            for (var i = 0; i < rows.length; ++i) {
+                var mark = rows[i].element
+                var y = mark.posY
+                var note = mark.parent.notes[0].posY
+                check(anchor ? y > note : y < note, test + " side " + i + " at " + y + ", note " + note)
+                // MuseScore keeps staccatos and tenutos next to the note, even inside the staff.
+                if ([SymId.articStaccatoAbove, SymId.articStaccatoBelow,
+                     SymId.articTenutoAbove, SymId.articTenutoBelow,
+                     SymId.articTenutoStaccatoAbove, SymId.articTenutoStaccatoBelow].indexOf(mark.symbol) < 0)
+                    check(anchor ? y > 4 : y < 0, test + " " + i + " at " + y)
+            }
+            check(!Styles.planAccents(rows, anchor).changes.length, "second pass is a no-op")
+        }
+        console.log("Accents passed", test)
+    }
+}

@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="4.60">
+  <Score>
+    <Division>480</Division>
+    <Part>
+      <Staff id="1"><StaffType group="pitched"/></Staff>
+      <trackName>Upper</trackName>
+      <Instrument id="piano"><trackName>Piano</trackName></Instrument>
+    </Part>
+    <Part>
+      <Staff id="2"><StaffType group="pitched"/></Staff>
+      <trackName>Lower</trackName>
+      <Instrument id="piano"><trackName>Piano</trackName></Instrument>
+    </Part>
+    <Staff id="1">
+      <Measure>
+        <voice>
+          <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+          <StaffText><text>R</text></StaffText>
+          <Sticking><text>r</text></Sticking>
+          <Chord>
+            <durationType>quarter</durationType>
+            <Articulation><direction>up</direction><subtype>articAccentAbove</subtype></Articulation>
+            <Note><pitch>60</pitch><tpc>14</tpc></Note>
+          </Chord>
+          <Sticking><text>L</text></Sticking>
+          <Chord>
+            <durationType>quarter</durationType>
+            <Articulation><subtype>articMarcatoAbove</subtype></Articulation>
+            <Note><pitch>60</pitch><tpc>14</tpc></Note>
+          </Chord>
+          <Sticking><text>R</text></Sticking>
+          <Chord>
+            <durationType>quarter</durationType>
+            <Articulation><subtype>articTenutoAbove</subtype></Articulation>
+            <Note><pitch>60</pitch><tpc>14</tpc></Note>
+          </Chord>
+          <Sticking><text>l</text></Sticking>
+          <Chord>
+            <durationType>quarter</durationType>
+            <Articulation><direction>down</direction><subtype>articAccentBelow</subtype></Articulation>
+            <Note><pitch>60</pitch><tpc>14</tpc></Note>
+          </Chord>
+        </voice>
+      </Measure>
+      <Measure>
+        <voice>
+          <Sticking><text>RL</text></Sticking>
+          <Chord>
+            <durationType>whole</durationType>
+            <Note><pitch>60</pitch><tpc>14</tpc></Note>
+          </Chord>
+        </voice>
+      </Measure>
+    </Staff>
+    <Staff id="2">
+      <Measure>
+        <voice>
+          <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+          <Sticking><text>L</text></Sticking>
+          <Chord>
+            <durationType>whole</durationType>
+            <Lyrics><text>L</text></Lyrics>
+            <Note><pitch>67</pitch><tpc>15</tpc></Note>
+          </Chord>
+        </voice>
+        <voice>
+          <Chord>
+            <durationType>whole</durationType>
+            <Articulation><subtype>articAccentBelow</subtype></Articulation>
+            <Note><pitch>60</pitch><tpc>14</tpc></Note>
+          </Chord>
+        </voice>
+      </Measure>
+      <Measure>
+        <voice>
+          <Sticking><text>r</text></Sticking>
+          <Chord>
+            <durationType>whole</durationType>
+            <Articulation><direction>up</direction><subtype>articAccentAbove</subtype></Articulation>
+            <Note><pitch>60</pitch><tpc>14</tpc></Note>
+          </Chord>
+        </voice>
+      </Measure>
+    </Staff>
+  </Score>
+</museScore>
