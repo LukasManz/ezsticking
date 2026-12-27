@@ -124,7 +124,7 @@ function verify(before, rows, changes, after, links) {
             // Layout can beam a neighbour differently. Next to a copied chord,
             // a linked beam can also start to agree with its chords.
             if (after[i].direction !== undefined && now[i][2] === old[i][2]
-                    && (now[i][3] === null || now[i][3] === Direction.AUTO || isLinked(i))) continue
+                    && (now[i][3] === Direction.AUTO || isLinked(i))) continue
             if (!links || !(copied[place(i)] || []).some(function(change) { return matches(i, change, true) })) return false
         }
     }
@@ -136,7 +136,8 @@ function verify(before, rows, changes, after, links) {
 function snapshot(rows) {
     return JSON.stringify(rows.map(function(row) {
         if (row.direction !== undefined)
-            return [row.tick, row.element.track, row.direction, row.beamDirection]
+            // Layout can regroup automatic beams, which is not an edit either.
+            return [row.tick, row.element.track, row.direction, row.beamDirection || Direction.AUTO]
         if (row.anchor !== undefined)
             return [row.tick, row.element.track, row.anchor, row.glyph, row.reason]
         return [row.tick, row.element.track, row.element.text,

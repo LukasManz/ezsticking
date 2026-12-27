@@ -303,6 +303,7 @@ test("a neighbour that MuseScore beams differently is no mismatch, a turned stem
     const changes = [{ element: before[0].element, direction: 2 }]
     const after = (direction, beamDirection) => [stem("a", 2, null), stem("b", direction, beamDirection)]
     const check = rows => verify(snapshot(before), before, changes, rows)
+    assert.equal(snapshot(after(0, null)), snapshot(after(0, 0)))
     assert.equal(check(after(0, null)), true)
     assert.equal(check(after(0, 0)), true)
     assert.equal(check(after(0, 2)), false)
