@@ -165,6 +165,20 @@ CASES = {
         typeKey({ key: Qt.Key_Backspace, text: "", modifiers: 0, isAutoRepeat: false, matches: function() { return false } })
         check(!notice && letters() === "0r", "backspace " + letters())
         """),
+    # Undoing a deletion returns the sticking at the end of MuseScore's list.
+    "undoorder": (
+        sticking("r") + chord(kind="half") + REST + "</voice><voice>" + sticking("l") + chord(kind="half") + REST, """
+        entireScore.checked = true
+        applyButton.clicked()
+        check(showingResult, "apply")
+        curScore.startCmd("Delete a sticking")
+        removeElement(Scan.scan(curScore)[0].element)
+        curScore.endCmd()
+        undo()
+        undoButton.clicked()
+        check(notice === "Last Apply undone.", "dialog undo")
+        check(Scan.scan(curScore).map(function(r) { return r.track + r.element.text }).join() === "0r,1l", "letters")
+        """),
 }
 
 

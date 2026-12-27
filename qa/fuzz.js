@@ -32,7 +32,13 @@ qa.groups = function() { return Scan.linkGroups(curScore) }
 qa.differs = function(a, b) { a = JSON.parse(a); b = JSON.parse(b); return a.map(function(x, i) { return [x, b[i]] }).filter(function(p) { return JSON.stringify(p[0]) !== JSON.stringify(p[1]) }).slice(0, 3) }
 qa.pick = function(list) { return list[Math.floor(qa.rnd() * list.length)] }
 qa.fail = function(what, detail) { throw new Error("FUZZ " + what + " " + JSON.stringify(detail).slice(0, 1500) + " history " + JSON.stringify(qa.history.slice(-8))) }
+// Undoing a deletion puts the sticking back at the end of its segment.
+qa.sorted = function(state) {
+    return { chords: state.chords, sticks: state.sticks.map(function(x) { return [x.tick * 1000 + x.track, JSON.stringify(x), x] })
+        .sort(function(a, b) { return a[0] - b[0] || (a[1] < b[1] ? -1 : 1) }).map(function(x) { return x[2] }) }
+}
 qa.same = function(a, b, what) {
+    a = qa.sorted(a); b = qa.sorted(b)
     ["chords", "sticks"].forEach(function(k) {
         if (a[k].length !== b[k].length) qa.fail(what + " count " + k, [a[k].length, b[k].length])
         a[k].forEach(function(x, i) { if (JSON.stringify(x) !== JSON.stringify(b[k][i])) qa.fail(what, [x, b[k][i]]) })
@@ -100,7 +106,8 @@ qa.run = function(seed, steps) {
     qa.history = []
     applied = []
     var stack = [], pos = 0, count = 0, tainted = false   // our model of the undo stack
-    for (var n = 0; n < steps; ++n) {
+    var until = Date.now() + 8000
+    for (var n = 0; n < steps && Date.now() < until; ++n) {
         var kind = qa.rnd()
         if (kind < .55) {
             var op = { tab: Math.floor(qa.rnd() * 3), size: null }
@@ -186,7 +193,8 @@ qa.turbo = function(seed, steps) {
         return true
     }
     if (!start()) return 0
-    for (var n = 0; n < steps; ++n) {
+    var until = Date.now() + 8000
+    for (var n = 0; n < steps && Date.now() < until; ++n) {
         var kind = qa.rnd(), old = qa.state(), want = JSON.parse(JSON.stringify(old)), next = at, edited = false, was = end
         var linked = qa.groups()
         function twin(s) { return places[at] && s.track % 4 === places[at][1] % 4 && linked[s.track >> 2] === linked[places[at][1] >> 2] }

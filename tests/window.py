@@ -139,16 +139,14 @@ end timeout'''], capture_output=True, text=True, check=True, timeout=15).stdout.
     def open_plugin(self):
         item = ("Plugins", "Composing/arranging tools", "EzSticking")
         self.wait(lambda: self.menu(*item) or True, 20, "plugin menu")  # Fills in after the score opens.
-        try:
-            self.wait(lambda: "EzSticking" in self.windows(), 4, "plugin window")
-        except TimeoutError:  # Rare, when several MuseScores start at once.
-            self.menu(*item)
-            self.wait(lambda: "EzSticking" in self.windows(), 10, "plugin window")
-        if self.bridge:
+        for attempt in range(4):
             try:
-                self.js("return 1", 5)
-            except TimeoutError:
-                raise RuntimeError("The dialog did not answer:\n" + self.errors()) from None
+                if self.bridge:
+                    return self.js("return 1", 4)
+                return self.wait(lambda: "EzSticking" in self.windows(), 4, "plugin window")
+            except TimeoutError:  # macOS can drop a click while several MuseScores start.
+                self.menu(*item)
+        raise RuntimeError(f"The dialog did not open: {self.windows()}\n{self.errors()}")
 
     def js(self, body, timeout=30):
         """Run JavaScript in the dialog's scope. Every open score is reachable."""

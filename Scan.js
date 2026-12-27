@@ -128,6 +128,7 @@ function scan(score) {
     // sticking again for every voice, staff or notehead at the same tick.
     for (var segment = score.firstSegment(); segment; segment = segment.next) {
         var annotations = segment.annotations
+        var start = entries.length
         for (var i = 0; i < annotations.length; ++i) {
             var element = annotations[i]
             if (element.type !== Element.STICKING)
@@ -151,7 +152,11 @@ function scan(score) {
                 if (accent === null)
                     reason = "Cannot read articulations"
             }
-            entries.push({ element: element, tick: segment.tick, track: track, accent: accent, marcato: marcato, reason: reason })
+            // Undoing a deletion puts an element last. Sort by track, so that
+            // the score still compares as unchanged.
+            var at = entries.length
+            while (at > start && entries[at - 1].track > track) --at
+            entries.splice(at, 0, { element: element, tick: segment.tick, track: track, accent: accent, marcato: marcato, reason: reason })
         }
     }
     return entries
