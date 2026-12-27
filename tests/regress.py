@@ -4,7 +4,7 @@ Each case is one measure and a script that runs inside the production dialog.
 Unlike the CLI tests, these use MuseScore's own Undo and Redo.
 """
 
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 import sys
 import tempfile
@@ -45,6 +45,19 @@ function chords() {
 }
 function directions() { return chords().map(function(c) { return c.stemDirection }).join("") }
 """
+
+def stale(gui):
+    gui.js(HELPERS + "entireScore.checked = true; applyButton.clicked()" + CHECK_STALE % (0, "false"))
+    gui.raise_("stalepreview")
+    gui.js('cmd("action://notation/undo")')
+    gui.raise_("EzSticking")
+    gui.js(HELPERS + CHECK_STALE % (1, "true"))
+
+
+CHECK_STALE = """
+check(preview.changes.length === %d && applyButton.enabled === %s, "preview " + preview.changes.length)
+"""
+
 
 def sticking(text):
     return f"<Sticking><text>{text}</text></Sticking>"
@@ -146,7 +159,7 @@ CASES = {
         check(notice === "Last Apply undone." && sizes() === "R9 L9", "dialog undo " + sizes())
         undoButton.clicked()
         check(notice === "Last Apply undone." && sizes() === "r10 l10", "second dialog undo " + sizes())
-        """, True),
+        """, "hidden"),
     # Turbo sticking on notes that already have two stickings each.
     "turbotwo": (
         (sticking("R") + sticking("L") + chord(kind="quarter")) * 2 + REST, """
@@ -179,26 +192,46 @@ CASES = {
         check(notice === "Last Apply undone.", "dialog undo")
         check(Scan.scan(curScore).map(function(r) { return r.track + r.element.text }).join() === "0r,1l", "letters")
         """),
+    # With several voices on a pitched staff, an automatic beam goes by voice
+    # and ignores its chords.
+    "voicebeam": (
+        (chord() + chord(MID) * 3 + REST) + "</voice><voice>" + (chord() + chord(MID) * 3 + REST), """
+        curScore.startCmd("Set the chords, not the beam")
+        chords().forEach(function(c) { c.stemDirection = Direction.DOWN })
+        curScore.endCmd()
+        check(chords()[0].up, "start")
+        entireScore.checked = true
+        tabs.currentIndex = 1
+        down.checked = true
+        check(preview.changes.length === 8, "counts " + preview.changes.length)
+        applyButton.clicked()
+        check(showingResult && !chords()[0].up, "down")
+        """, "pitched"),
 }
 
 
-def part(number, show):
-    return (f'<Part><Staff id="{number}"><StaffType group="percussion"><name>perc5Line</name></StaffType>'
-            f'<defaultClef>PERC</defaultClef></Staff><trackName>Drums {number}</trackName><show>{show}</show>'
-            '<Instrument id="drumset"><trackName>Drums</trackName><useDrumset>1</useDrumset><Drum pitch="38">'
-            '<head>normal</head><line>3</line><voice>0</voice><name>Snare</name><stem>1</stem></Drum></Instrument></Part>')
+def part(number, show, kind="drums"):
+    drums = kind == "drums"
+    staff = ('<StaffType group="percussion"><name>perc5Line</name></StaffType><defaultClef>PERC</defaultClef>' if drums
+             else '<StaffType group="pitched"><name>stdNormal</name></StaffType>')
+    kit = ('<useDrumset>1</useDrumset><Drum pitch="38"><head>normal</head><line>3</line><voice>0</voice>'
+           '<name>Snare</name><stem>1</stem></Drum>' if drums else "")
+    staves = "".join(f'<Staff id="{number + i}">{staff}</Staff>' for i in range(2 if kind == "grand" else 1))
+    return (f'<Part>{staves}<trackName>{kind} {number}</trackName><show>{show}</show>'
+            f'<Instrument id="{"drumset" if drums else "piano"}"><trackName>{kind}</trackName>{kit}</Instrument></Part>')
 
 
 def write(home, name):
-    body, _, *hidden = CASES[name]
+    body, _, kind = (*CASES[name], "drums")[:3]
     # A hidden case gets its notes on a hidden second part.
-    bodies = [REST + REST, body] if hidden else [body]
+    bodies = [REST * 2, body] if kind == "hidden" else [body, REST * 2] if kind == "grand" else [body]
+    parts = part(1, 1) + part(2, 0) if kind == "hidden" else part(1, 1, kind)
     # MuseScore reads a folder of .mscx files as one project, so never share one.
     path = home / name / (name + ".mscx")
     path.parent.mkdir()
     path.write_text(
         '<?xml version="1.0" encoding="UTF-8"?><museScore version="4.60"><Score><Division>480</Division>'
-        + "".join(part(i + 1, 0 if i else 1) for i in range(len(bodies)))
+        + parts
         + "".join(f'<Staff id="{i + 1}"><Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>'
                   f"{notes}</voice></Measure></Staff>" for i, notes in enumerate(bodies))
         + "</Score></museScore>")
@@ -207,13 +240,19 @@ def write(home, name):
 
 def run(name, home):
     with Gui(write(home, name)) as gui:
-        gui.js(HELPERS + CASES[name][1])
+        script = CASES[name][1]
+        script(gui) if callable(script) else gui.js(HELPERS + script)
 
 
 def main(names):
     failed = 0
     with tempfile.TemporaryDirectory(prefix="ezsticking-regress-") as home, ThreadPoolExecutor(3) as pool:
-        for name, job in [(name, pool.submit(run, name, Path(home))) for name in names]:
+        # Cases that switch windows need the screen to themselves, so they run last.
+        alone = [name for name in names if callable(CASES[name][1])]
+        jobs = [(name, pool.submit(run, name, Path(home))) for name in names if name not in alone]
+        wait([job for _, job in jobs])
+        for name, job in jobs + [(name, None) for name in alone]:
+            job = job or pool.submit(run, name, Path(home))
             error = job.exception()
             failed += bool(error)
             print(name, f"FAILED {type(error).__name__} {str(error)[:900]}" if error else "OK")

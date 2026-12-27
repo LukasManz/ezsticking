@@ -179,14 +179,14 @@ function beamSpan(beam) {
     return span
 }
 
-// An automatic beam follows its chords, so it has their direction if they all
-// agree. MuseScore can drop a beam's own direction when it rebuilds the beam.
-// Beams on grace notes ignore their chords.
+// MuseScore can drop a beam's own direction when it rebuilds the beam. An
+// automatic beam has the direction of its chords if they all agree and it is
+// really drawn that way. Grace notes and extra voices can ignore their chords.
 function beamDirection(beam, chord) {
     var own = beam.stemDirection
     var elements = beam.elements
     if (own !== Direction.AUTO || chord.stemDirection === Direction.AUTO || !elements
-            || chord.parent.type === Element.CHORD) return own
+            || chord.up !== (chord.stemDirection === Direction.UP)) return own
     for (var i = 0; i < elements.length; ++i)
         if (elements[i].type === Element.CHORD && elements[i].stemDirection !== chord.stemDirection) return own
     return chord.stemDirection
