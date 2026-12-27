@@ -10,7 +10,7 @@ qa.state = function() {
         for (var i = 0; i < seg.annotations.length; ++i) {
             var a = seg.annotations[i], c = seg.elementAt(a.track)
             var syms = c && c.type === Element.CHORD ? Array.from(c.articulations).map(function(x) { return x.symbol }) : null
-            if (a.type === Element.STICKING) out.sticks.push({ tick: seg.tick, track: a.track, text: a.text, size: Number((/size="([^"]*)"/.exec(a.text) || [0, a.fontSize])[1]),
+            if (a.type === Element.STICKING) out.sticks.push({ tick: seg.tick, track: a.track, text: a.text.replace(/<font size="[^"]*"\/>/, ""), size: Number((/size="([^"]*)"/.exec(a.text) || [0, a.fontSize])[1]),
                 hit: !syms ? null : syms.some(function(s) { return qa.marks.indexOf(s) >= 0 && qa.marks.indexOf(s) < 4 }) })
         }
         for (var t = 0; t < curScore.ntracks; ++t) {
@@ -68,7 +68,7 @@ qa.check = function(old, now, op, range) {
         if (JSON.stringify([x.notes, x.noStem, x.tick, x.track]) !== JSON.stringify([y.notes, y.noStem, y.tick, y.track])) qa.fail("music", [x, y])
         if (op.tab === 1 && (inside(x) || copied(x)) && !x.noStem) {
             var cut = x.span && !x.span.every(function(p) { return inside({ tick: p[0], track: p[1] }) || copied({ tick: p[0], track: p[1] }) })
-            if (y.dir !== op.value || (y.beam !== null && y.beam !== op.value)) {
+            if (y.dir !== op.value) {
                 if (!cut && !x.trem && x.up !== null) qa.fail("stem", [x, y, op])
                 ++skipped
                 if (x.dir !== y.dir || x.up !== y.up) qa.fail("skipped stem moved", [x, y, op])
@@ -127,8 +127,8 @@ qa.run = function(seed, steps) {
             var before = qa.state()
             applyButton.clicked()
             var after = qa.state()
-            if (issue || !showingResult) qa.fail("apply said: " + issue + notice, op)
             qa.check(before, after, op, range)
+            if (issue || !showingResult) qa.fail("apply said: " + issue + notice, op)
             if (preview && preview.changes.length) qa.fail("not idempotent", preview.changes.length)
             stack.length = pos; stack.push([before, after]); ++pos; ++count; ++dialog
         } else if (kind < .7 && pos) {

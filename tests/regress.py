@@ -59,6 +59,19 @@ CASES = {
         undo()
         check(directions() === "1021", "second undo " + directions())
         """),
+    # Joining a beam with nothing before it. MuseScore rebuilds that beam in
+    # every layout, without its direction. The chords keep theirs.
+    "openbeam": (
+        chord(MID) + chord(MID) + chord(MID) + chord(MID) + REST, """
+        entireScore.checked = true
+        tabs.currentIndex = 1
+        applyButton.clicked()
+        check(showingResult && notice.indexOf("4 changed") === 0 && directions() === "1111", "up " + directions())
+        check(!preview.changes.length, "settled")
+        autoStems.checked = true
+        applyButton.clicked()
+        check(showingResult && directions() === "0000", "automatic " + directions())
+        """),
 }
 
 

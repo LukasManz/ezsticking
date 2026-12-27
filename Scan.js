@@ -174,6 +174,18 @@ function beamSpan(beam) {
     return span
 }
 
+// An automatic beam follows its chords, so it has their direction if they all
+// agree. MuseScore can drop a beam's own direction when it rebuilds the beam.
+function beamDirection(beam, chordDirection) {
+    var own = beam.stemDirection
+    if (own !== Direction.AUTO || chordDirection === Direction.AUTO || !beam.elements) return own
+    for (var i = 0; i < beam.elements.length; ++i) {
+        var element = beam.elements[i]
+        if (element.type === Element.CHORD && element.stemDirection !== chordDirection) return own
+    }
+    return chordDirection
+}
+
 // MuseScore creates no stems on staves that were hidden when the score opened.
 function hasStem(chord) {
     if (chord.noStem) return false
@@ -195,7 +207,7 @@ function stems(score, scope) {
         if (!hasStem(chord)) return
         var beam = chord.beam
         var row = { element: chord, tick: tick, track: track, direction: chord.stemDirection,
-                    beamDirection: beam ? beam.stemDirection : null, beamSpan: null, tremoloSpan: null }
+                    beamDirection: beam ? beamDirection(beam, chord.stemDirection) : null, beamSpan: null, tremoloSpan: null }
         if (beam && inScope(row, scope)) row.beamSpan = beamSpan(beam)
         rows.push(row)
 
