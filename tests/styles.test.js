@@ -68,8 +68,8 @@ test("only accent-aware modes require resolved articulations", () => {
 })
 
 test("unsupported content is never rewritten", () => {
-    const rows = ["", " ", "RL", "R/L", "(R)", "x", "<b>L</b>", "<sym>r</sym>",
-        '<font size="0"/>R', '<font size="11"/>L<font size="12"/>', null]
+    const rows = ["", " ", "RL", "R/L", "(R)", "x", "<b>RL</b>", "<b>R</b>L", "<sym>r</sym>",
+        '<font size="0"/>R', '<font size="11"/>L<font size="12"/>', '<font size="11"/><font size="12"/>L', "&lt;b&gt;r", null]
         .map(text => row(text, true))
     const result = plan(rows, 3, 10, 4)
     assert.equal(result.skipped, rows.length)
@@ -83,6 +83,22 @@ test("inline size overrides survive a case change and repeated resizing", () => 
     apply(plan(rows, 3, 10, 2.5))
     assert.equal(rows[0].element.text, ' <font size="12.5" /> L ')
     assert.equal(plan(rows, 3, 10, 2.5).unchanged, 1)
+})
+
+test("a formatted hand keeps its markup in every mode", () => {
+    for (const [before, upper, sized] of [
+        ["<b>r</b>", "<b>R</b>"],
+        ["<b><i>r</i></b> ", "<b><i>R</i></b> "],
+        ["<u><s>r</s></u>", "<u><s>R</s></u>"],
+        ['<font face="FreeSerif"/>r', '<font face="FreeSerif"/>R'],
+        ['<b><font size="12"/>r</b>', '<b><font size="12"/>R</b>', '<b><font size="9"/>R</b>'],
+        ['<font size="12"/><font face="My Font"/>r', '<font size="12"/><font face="My Font"/>R', '<font size="9"/><font face="My Font"/>R']
+    ]) {
+        assert.equal(plan([row(before, false)], 0, null).changes[0].text, upper)
+        const change = plan([row(before, false)], 3, 9, 1).changes[0]
+        assert.equal(change.text, sized || upper)
+        assert.equal(change.size, sized ? null : 9)
+    }
 })
 
 test("missing font size only blocks a requested size change", () => {
@@ -130,4 +146,15 @@ test("scoped stem plans skip beams that leave the selection", () => {
     assert.equal(result.reasons["Beam extends outside the selection"], cut.length)
     assert.equal(planStems(rows, 1, null).changes.length, rows.length)
     assert.equal(planStems(rows, 1).skipped, 0)
+})
+
+test("scoped stem plans skip a tremolo with one chord outside", () => {
+    const scope = { startTick: 0, endTick: 480, startStaff: 0, endStaff: 1, hidden: [] }
+    const row = tick => ({ element: {}, direction: 0, beamDirection: null, beamSpan: null,
+        tremoloSpan: [{ tick: 0, track: 0 }, { tick, track: 0 }] })
+    const rows = [row(240), row(480)]
+    const result = planStems(rows, 1, member => inScope(member, scope))
+    assert.equal(result.changes.length, 1)
+    assert.equal(result.reasons["Tremolo extends outside the selection"], 1)
+    assert.equal(planStems(rows, 1, null).changes.length, 2)
 })

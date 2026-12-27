@@ -78,6 +78,11 @@ test("snapshot captures values independent of mutable score objects", () => {
     assert.notEqual(before, snapshot(rows))
 })
 
+test("saving a score only assigns element ids, which is not an edit", () => {
+    const row = eid => [{ element: { eid, track: 1, text: "r", fontSize: 10 }, tick: 0, accent: true, reason: "" }]
+    assert.equal(snapshot(row("//////////P_//////////P")), snapshot(row("real_id")))
+})
+
 function percussionScore(note, grace = false) {
     const host = score()
     const drumset = {
@@ -239,7 +244,7 @@ const stem = (eid, direction, beamDirection) => ({ element: { eid, track: 0 }, t
 const mark = (eid, anchor, glyph) => ({ element: { eid, track: 0 }, tick: 0, anchor, glyph, reason: "" })
 for (const [name, rows, change, good, bad] of [
     ["sticking case", () => [sticking("a", "l", 10), sticking("b", "R", 10)], { text: "L", size: null },
-        [sticking("a", "L", 10)], [sticking("a", "l", 10), sticking("a", "L", 12), sticking("x", "L", 10)]],
+        [sticking("a", "L", 10)], [sticking("a", "l", 10), sticking("a", "L", 12)]],
     ["sticking size", () => [sticking("a", "l", 10), sticking("b", "R", 10)], { text: "L", size: 12.5 },
         [sticking("a", "L", 12.5), sticking("a", '<font size="12.5"/>L', 12.5)],
         [sticking("a", "L", 10), sticking("a", '<font size="9"/>L', 12.5), sticking("a", "L", undefined)]],
@@ -261,3 +266,23 @@ for (const [name, rows, change, good, bad] of [
         assert.equal(check([good[0], rows()[1], rows()[1]]), false)
     })
 }
+
+test("verify accepts copies of an edit on linked staves only", () => {
+    const at = (track, text, tick = 0) => ({ element: { track, text, fontSize: 10 }, tick, accent: true, reason: "" })
+    const rows = [at(0, "r"), at(4, "r"), at(8, "r")]
+    const changes = [{ element: rows[0].element, text: "R", size: null }]
+    const old = snapshot(rows)
+    const check = (texts, links) => verify(old, rows, changes, texts.map((text, i) => at(i * 4, text)), links)
+    assert.equal(check(["R", "R", "r"], [0, 0, 2]), true)
+    assert.equal(check(["R", "r", "r"], [0, 0, 2]), true)
+    assert.equal(check(["R", "R", "r"]), false)
+    assert.equal(check(["R", "r", "R"], [0, 0, 2]), false) // not linked
+    assert.equal(check(["R", "X", "r"], [0, 0, 2]), false) // not the same edit
+    assert.equal(check(["r", "R", "r"], [0, 0, 2]), false) // the edit itself is missing
+    const elsewhere = [at(0, "r"), at(4, "r", 480), at(5, "r")]
+    const moved = [at(0, "R"), at(4, "R", 480), at(5, "r")]
+    const edit = [{ element: elsewhere[0].element, text: "R", size: null }]
+    assert.equal(verify(snapshot(elsewhere), elsewhere, edit, moved, [0, 0]), false) // another tick
+    const voice = [at(0, "R"), at(4, "r", 480), at(5, "R")]
+    assert.equal(verify(snapshot(elsewhere), elsewhere, edit, voice, [0, 0]), false) // another voice
+})

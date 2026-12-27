@@ -280,6 +280,28 @@ function testDialog() {
     hasApplied = false
     loadScore()
 
+    // Undo pressed while another score is active keeps the history.
+    modeChoices.itemAt(3).clicked()
+    applyButton.clicked()
+    var mine = applied
+    commands = []
+    applied = [{ score: curScore.staves[0], tab: 1, before: mine[0].before, after: mine[0].after }]
+    undoButton.clicked()
+    check(notice.indexOf("another score") > 0 && applied.length === 1 && undoButton.enabled && !commands.length && tabs.currentIndex === 0,
+          "undo: kept for the other score")
+    applied = mine
+    undoBefore = original
+    // An error must not outlive its cause, even with the entire score chosen.
+    issue = "Open a score to use EzSticking."
+    check(selectionTimer.running && !applyButton.visible, "recovery timer")
+    undoButton.clicked()
+    check(!issue && !selectionTimer.running && notice === "Last Apply undone.", "undo clears an old issue")
+    sourceScore = null
+    issue = "Open a score to use EzSticking."
+    selectionTimer.triggered()
+    check(!issue && preview && applyButton.enabled, "reload once the score is back")
+    commands = []
+
     check(base === 9 && extra === 1, "subtle default increase")
     var originalRows = rows
     rows = rows.concat([{ element: { text: "r", fontSize: 10 }, accent: null, reason: "No matching chord" }])

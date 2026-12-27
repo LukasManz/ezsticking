@@ -1,0 +1,35 @@
+import QtQuick
+import MuseScore 3.0
+MuseScore {
+    title: "api"
+    function say(w, v) { console.log("QA " + w + " = " + JSON.stringify(v)) }
+    onRun: {
+        var name = curScore.scoreName.split(".")[0]
+        if (name === "tremolo") {
+            curScore.startCmd("link")
+            var made = curScore.appendLinkedStaff(curScore.staves[0], curScore.parts[0])
+            curScore.endCmd()
+            say("appendLinkedStaff", !!made)
+        }
+        for (var i = 0; i < curScore.staves.length; ++i) {
+            var s = curScore.staves[i], p = s.primaryStaff
+            say(name + " staff " + i, { idx: s.idx, primary: p ? p.idx : p, show: s.show })
+        }
+        for (var seg = curScore.firstSegment(); seg; seg = seg.next) {
+            var c = seg.elementAt(0)
+            if (c && c.type === Element.CHORD && name !== "texts") {
+                var grace = c.graceNotes
+                say(name + " chord " + seg.tick, { ticks: c.duration.ticks, staffShow: c.staff.show, grace: grace.length ? grace[0].duration.ticks : 0,
+                    trem: !!c.tremoloTwoChord, same: !!(c.tremoloTwoChord && c.tremoloTwoChord.is(c.tremoloTwoChord)) })
+            }
+            var a = seg.annotations
+            for (var k = 0; name === "texts" && k < a.length; ++k) {
+                var e = a[k], from = e.text
+                curScore.startCmd("size"); e.fontSize = 14; curScore.endCmd()
+                var sized = e.text
+                curScore.startCmd("text"); e.text = sized.replace(/[RLrl](?=(<\/[a-z]+>|\s)*$)/, "L"); curScore.endCmd()
+                say("text", [from, sized, e.text, e.fontSize])
+            }
+        }
+    }
+}

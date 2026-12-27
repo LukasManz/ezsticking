@@ -21,7 +21,7 @@ function selectionScope(score) {
     // A null end segment is the end of the score. Undefined is unreadable.
     if (!first || end === undefined) return null
     var scope = { startTick: first.tick, endTick: end ? end.tick : Infinity,
-                  startStaff: selection.startStaff, endStaff: selection.endStaff, hidden: [], label: "" }
+                  startStaff: selection.startStaff, endStaff: selection.endStaff, hidden: [], linked: false, label: "" }
     if (typeof scope.startStaff !== "number" || typeof scope.endStaff !== "number"
             || typeof scope.startTick !== "number" || !(scope.startTick < scope.endTick)) return null
 
@@ -46,7 +46,35 @@ function selectionScope(score) {
     var from = measureNumber(first)
     var to = measureNumber(last)
     if (from !== null) scope.label += ", m. " + from + (to !== null && to !== from ? "\u2013" + to : "")
+
+    // MuseScore copies sticking and stem edits to linked staves, even ones
+    // the range leaves out.
+    function edited(i) { return i >= scope.startStaff && i < scope.endStaff && scope.hidden.indexOf(i) < 0 }
+    var groups = linkGroups(score)
+    scope.linked = groups.some(function(group, i) {
+        return !edited(i) && groups.some(function(other, j) { return other === group && edited(j) })
+    })
     return scope
+}
+
+// One number per staff. Staves linked within this score share a number.
+function linkGroups(score) {
+    var staves = score.staves
+    var groups = []
+    var primaries = []
+    for (var i = 0; i < staves.length; ++i) {
+        var primary = staves[i].primaryStaff
+        var group = i
+        for (var j = 0; primary && j < i; ++j) {
+            if (primaries[j] && primary.is(primaries[j])) {
+                group = groups[j]
+                break
+            }
+        }
+        primaries.push(primary)
+        groups.push(group)
+    }
+    return groups
 }
 
 function measureNumber(segment) {
@@ -146,18 +174,38 @@ function beamSpan(beam) {
     return span
 }
 
-function stems(score) {
+// MuseScore creates no stems on staves that were hidden when the score opened.
+function hasStem(chord) {
+    if (chord.noStem) return false
+    if (chord.stem) return true
+    var staff = chord.staff
+    return !!staff && staff.show === false && !!chord.duration && chord.duration.ticks < 1920
+}
+
+// Spans are only read for rows in scope, since they are slow and only a
+// scoped plan needs them.
+function stems(score, scope) {
     var rows = []
+    var tremolos = {}
     function visit(chord, tick, track) {
         var grace = chord.graceNotes
         for (var g = 0; g < grace.length; ++g)
             visit(grace[g], tick, track)
         // Count one stem per chord, including chords without sticking text.
-        if (chord.noStem || !chord.stem) return
+        if (!hasStem(chord)) return
         var beam = chord.beam
-        rows.push({ element: chord, tick: tick, track: track, direction: chord.stemDirection,
-                    beamDirection: beam ? beam.stemDirection : null,
-                    beamSpan: beam ? beamSpan(beam) : null })
+        var row = { element: chord, tick: tick, track: track, direction: chord.stemDirection,
+                    beamDirection: beam ? beam.stemDirection : null, beamSpan: null, tremoloSpan: null }
+        if (beam && inScope(row, scope)) row.beamSpan = beamSpan(beam)
+        rows.push(row)
+
+        // Both chords of a two-note tremolo share it, and their stem side.
+        var tremolo = scope && chord.tremoloTwoChord
+        if (!tremolo) return
+        var first = tremolos[track]
+        if (first && tremolo.is(first.tremolo))
+            row.tremoloSpan = first.row.tremoloSpan = [{ tick: first.row.tick, track: track }, { tick: tick, track: track }]
+        tremolos[track] = { tremolo: tremolo, row: row }
     }
     for (var segment = score.firstSegment(); segment; segment = segment.next) {
         for (var track = 0; track < score.ntracks; ++track) {

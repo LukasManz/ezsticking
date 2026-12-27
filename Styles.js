@@ -26,11 +26,13 @@ function plan(rows, mode, baseSize, accentDelta) {
         var row = rows[i]
         var element = row.element
         var source = element.text
-        // MuseScore can encode a size as a leading inline override. Accept
-        // only that one tag and a single hand, never strip arbitrary markup.
+        // MuseScore encodes formatting as inline tags. Accept a single hand
+        // inside simple ones and at most one size, never strip markup.
         var match = typeof source === "string" &&
-                /^(\s*)(?:<font size="(\d+(?:\.\d+)?)"\s*\/>)?(\s*)([RLrl])(\s*)$/.exec(source)
-        if (!match || (match[2] && !positive(Number(match[2])))) {
+                /^((?:\s|<[bius]>|<font (?:size="\d+(?:\.\d+)?"|face="[^"<>]*")\s*\/>)*)([RLrl])((?:\s|<\/[bius]>)*)$/.exec(source)
+        var sizes = match ? match[1].match(/size="[^"]*"/g) || [] : []
+        var inline = sizes.length ? Number(sizes[0].slice(6, -1)) : null
+        if (!match || sizes.length > 1 || (inline !== null && !positive(inline))) {
             skip(result, "Unsupported sticking text or formatting")
             continue
         }
@@ -46,14 +48,14 @@ function plan(rows, mode, baseSize, accentDelta) {
 
         var emphasized = row.accent || row.marcato
         var lower = mode === 1 || (mode === 2 && !emphasized)
-        var hand = lower ? match[4].toLowerCase() : match[4].toUpperCase()
-        var text = source.replace(/[RLrl](?=\s*$)/, hand)
+        var hand = lower ? match[2].toLowerCase() : match[2].toUpperCase()
+        var text = match[1] + hand + match[3]
         var size = null
         if (baseSize !== null) {
             var target = mode === 3 && emphasized ? accentSize : baseSize
-            if (match[2]) {
-                if (Number(match[2]) !== target)
-                    text = text.replace('size="' + match[2] + '"', 'size="' + target + '"')
+            if (inline !== null) {
+                if (inline !== target)
+                    text = text.replace(sizes[0], 'size="' + target + '"')
             } else if (!positive(element.fontSize)) {
                 skip(result, "Unavailable font size")
                 continue
@@ -71,7 +73,8 @@ function plan(rows, mode, baseSize, accentDelta) {
 }
 
 // Changing one chord flips its whole beam, so a scoped plan skips beams with
-// members elsewhere. Without an inside check, plan the entire score.
+// members elsewhere. The same goes for the two chords of a tremolo. Without
+// an inside check, plan the entire score.
 function planStems(rows, direction, inside) {
     var result = { changes: [], unchanged: 0, skipped: 0, reasons: {} }
     for (var i = 0; i < rows.length; ++i) {
@@ -80,6 +83,8 @@ function planStems(rows, direction, inside) {
             skip(result, "Cannot read beam")
         else if (inside && row.beamSpan && !row.beamSpan.every(inside))
             skip(result, "Beam extends outside the selection")
+        else if (inside && row.tremoloSpan && !row.tremoloSpan.every(inside))
+            skip(result, "Tremolo extends outside the selection")
         else if (row.direction !== direction ||
                 (row.beamDirection !== null && row.beamDirection !== direction))
             result.changes.push({ element: row.element, direction: direction })

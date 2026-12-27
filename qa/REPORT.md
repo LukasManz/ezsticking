@@ -1,0 +1,133 @@
+# EzSticking 0.5.0: consolidated QA report
+
+2026-12-27, MuseScore Studio 4.7.8 on macOS, commit 8d4ab97. Plugin source was not changed.
+Auditors: Claude (code, API and undo audit) and Nemotron 3.5 Super VL 120B (adversarial testing). First audits were independent, then each challenged the other.
+
+**Result:** 8 confirmed bugs: 0 critical, 0 high, 5 medium, 3 low. One of them (M3) still needs a check in the MuseScore window for its last link.
+Baseline: 92 of 92 Node tests and all four MuseScore scripts pass, so none of these bugs is covered by the current tests.
+
+**Update: all 8 are fixed** in 0.5.1. The text below describes 0.5.0 before the fixes; line numbers refer to commit 8d4ab97. Regression tests are in `tests/`. The manual checks at the end still apply.
+
+M5 after the fix, largest score: selection change 89-211 ms (was 372-660), Apply to one bar 883 ms (was 1,322). Apply still scans the whole score twice to verify the result.
+
+M1 correction: MuseScore does not copy accent positions to linked staves, so only stickings and stems were affected.
+
+Status terms:
+- **Confirmed**: reproduced in real MuseScore through the command line, using the production dialog code.
+- **Confirmed, simulated trigger**: the plugin's behaviour was reproduced, but the outside event was imitated.
+- **Manual**: needs a person at the MuseScore window.
+
+## Medium
+
+### M1. Applying to one linked staff also changes its linked copy, and the plugin reports a mismatch
+- **Where:** `EzSticking.qml:104-107` (targets), `Batch.js:60-86` (verify), message at `EzSticking.qml:199-203`
+- **Description:** MuseScore copies sticking text and stem direction to linked staves in the same score. The preview does not count the copy, and verify sees it as an unexpected change.
+- **Steps:** 1. Add a linked staff to a drum part. 2. Select beat 1 on the first staff only. 3. Choose All uppercase and click Apply.
+- **Expected:** The preview says the linked staff will change too, and Apply reports success.
+- **Actual:** Preview says 1 change. Both staves change. The message is "The edit was applied, but the score does not match the preview." Stem direction does the same.
+- **Fix:** Accept identical changes on linked rows in verify, and mention linked staves in the preview. First check whether the plugin API exposes links. If not, match rows on another staff at the same tick with the same intended result.
+- **Status:** Confirmed (`probe.py linked`). Both auditors agree. Accent positions are not copied.
+
+### M2. Changing one chord of a two-note tremolo affects the other
+- **Where:** `Styles.js:75-90` (guards beams only), `Scan.js:149-161`
+- **Description:** MuseScore draws both stems of a two-note tremolo the same way, led by the first chord. The plugin treats them as independent.
+- **Steps:** 1. Write a two-note tremolo with both stems set up. 2. Select only the first chord and apply Stems down. 3. Reset, then select only the second chord and apply Stems down.
+- **Expected:** Skipped and counted, like a beam that leaves the selection.
+- **Actual:** First chord only: both stems flip, including the unselected one. Second chord only: the plugin reports "1 changed" but neither stem moves.
+- **Fix:** Treat the two chords as one group and apply the existing beam rule.
+- **Status:** Confirmed (`probe.py tremolo`). Nemotron disagreed, because the unselected chord's direction property stays the same. Measured stem geometry settled it: the unselected stem moved from -3..-0.2 to 0.2..3 spaces.
+
+### M3. Saving after Apply disables the dialog's Undo
+- **Where:** `Batch.js:89-98` (snapshot includes `eid`), `EzSticking.qml:163` and `EzSticking.qml:214`
+- **Description:** Elements without an ID report a placeholder, and MuseScore assigns the real ID when it writes the file. The snapshot includes the ID, so a save looks like a score edit. This affects newly entered notes and scores whose file has no IDs.
+- **Steps:** 1. Enter new stickings. 2. Apply a style. 3. Save the score. 4. Click Undo in the dialog.
+- **Expected:** The last Apply is undone.
+- **Actual:** "The score changed since the last Apply." Nothing is undone and the dialog's history is dropped. MuseScore's own Undo still works. A save between preview and Apply should likewise force one extra click.
+- **Fix:** Leave `eid` out of the snapshot. Tick, track and content remain.
+- **Status:** Confirmed, simulated trigger (`probe.py save`, with a no-save control that undoes correctly). `eid_save.py` shows that the export assigns IDs, and the 4.7.8 source assigns them to the live element (`twrite.cpp:503`). **Manual:** run the four steps above, and repeat with autosave. Nemotron was unsure, partly because an early probe label wrongly implied a save had happened. That label is now removed.
+
+### M4. Entire score skips stems on hidden staves
+- **Where:** `Scan.js:156`
+- **Description:** MuseScore creates no stem object for a staff that was hidden when the file opened. The scan requires one.
+- **Steps:** 1. Open a score saved with a hidden drum part. 2. Choose Stem direction and Entire score. 3. Apply, then show the part.
+- **Expected:** Hidden staves are included, as README and SPEC state. The other two tabs do include them.
+- **Actual:** Only visible staves are counted and changed. No skip is reported.
+- **Fix:** For chords on hidden staves, use duration and `noStem` instead of requiring a stem object. The API does accept a direction there (tested).
+- **Status:** Confirmed (`probe.py hidden`). Both agree.
+
+### M5. Noticeable pauses in large scores
+- **Where:** `EzSticking.qml:109-111` and `:129-157` (reload on each selection change), `EzSticking.qml:159-207`, `Batch.js:123-167`
+- **Description:** Every selection change rescans the whole score and rechecks every drum map. Apply does two scans and two map checks, even for one bar.
+- **Steps:** 1. Open a score with many percussion parts. 2. Keep the dialog open in Selection mode and change the selection.
+- **Expected:** Little delay when working on a small selection.
+- **Actual (ms, one run each):**
+
+| Score | Chords | Selection change, by tab | Apply to one bar | Apply to all stickings |
+| --- | --- | --- | --- | --- |
+| 5 parts x 50 bars | 4,000 | 56-79 | 165 | 293 |
+| 5 parts x 200 bars | 16,000 | 247-387 | 636 | 1,308 |
+| 20 parts x 100 bars | 32,000 | 372-660 | 1,322 | 2,515 |
+
+- **Fix:** Skip the drum map check on selection changes, since Apply repeats it. In the largest score it took 421 ms, more than any scan.
+- **Status:** Confirmed (`probe.py big1 big2 big3`). Growth is roughly linear. Nemotron found no bottleneck, but timed mock objects in Node, and did not test the real host.
+
+## Low
+
+### L1. Bold, italic or custom-font stickings are skipped without a reason
+- **Where:** `Styles.js:31-36`, reason hidden at `EzSticking.qml:461`
+- **Description:** MuseScore stores these styles as markup in the text, such as `<b>R</b>`. The plugin accepts only a size tag.
+- **Steps:** 1. Make a sticking bold. 2. Apply any style.
+- **Expected:** SPEC says to preserve weight, italics and font family. It also says to skip mixed formatting, so the documents need a decision.
+- **Actual:** The sticking is only included in the "skipped" total.
+- **Fix:** Accept one hand wrapped in simple bold, italic or font tags. At minimum, show the reason.
+- **Status:** Confirmed (`probe.py texts`). Both agree.
+
+### L2. Undo pressed in another score or part drops the history
+- **Where:** `EzSticking.qml:214` and `:227`
+- **Steps:** 1. Apply in score A. 2. Switch to score B. 3. Click Undo. 4. Return to A.
+- **Expected:** Nothing changes, and Undo works again in A.
+- **Actual:** All entries are discarded. The message says the score changed, which is not true.
+- **Fix:** If the active score is not the entry's score, keep the history and ask the user to switch back.
+- **Status:** Confirmed, simulated trigger (`probe.py tabs`, `issue`). Nemotron considers this intended. README covers a score that changed, not a different active score, so it stays as a low-severity bug.
+
+### L3. An error stays on screen after its cause is gone
+- **Where:** `EzSticking.qml:109-123` (refresh does not clear `issue`), `EzSticking.qml:133` (timer stopped)
+- **Steps:** 1. Choose Entire score. 2. Close the score, or switch to a part. 3. Click Apply. 4. Return to the full score.
+- **Expected:** The dialog recovers.
+- **Actual:** The error stays and Apply stays hidden until you switch tab or scope. It also survives a successful Undo and covers the "Last Apply undone." message.
+- **Fix:** Clear `issue` in `refresh`, and let the timer run in Entire score mode while an issue is shown.
+- **Status:** Confirmed, simulated trigger (`probe.py issue`, `save`). Both agree.
+
+## Suspected, not confirmed
+- **Older MuseScore 4 versions:** README says MuseScore Studio 4, but the plugin imports Qt 6 modules, and early 4.x releases used Qt 5. It probably does not load there. Only 4.7.8 was tested. State a minimum version.
+
+## Rejected or downgraded claims
+
+| Nemotron claim | Decision |
+| --- | --- |
+| Freezes or stack overflow in `Scan.js:101`, `:142`, `:152` (first Critical, then High) | Reproduced only with objects that loop back on themselves. Neither auditor knows a real score that does this. Optional hardening, not ranked. |
+| `isPart` crashes without `excerpts` | Withdrawn. MuseScore always provides it. |
+| Planner accepts sizes outside 1-100 pt | The dialog blocks them and is the only caller. |
+| Undo is lost after a mismatch | Withdrawn. The entry is kept. |
+| `hasApplied` stays true after refused Undo | Not a bug. It only labels the button Close, which is right while edits remain. |
+
+## Design concerns
+- A note moved to another staff belongs to its original staff. Selecting only the staff where it appears finds no stems (`probe.py odd`). This matches SPEC but may surprise users.
+
+## Tested without finding a bug
+Triplets, beams over a barline, cut beams, two voices, grace notes, pickup labels, scores with only rests, invalid sizes, all valid size sums, 200 programmatic tab switches and 20 repeated Apply clicks, rollback, and drum map conflicts.
+
+## Manual checks still needed
+1. M3 with a real save, and with autosave.
+2. Real Undo and Redo from the dialog. The command line has no open score window, so all tests imitate those commands.
+3. Apply and Undo while typing in a text element, during note entry and during playback.
+4. Close the score or window with the dialog open, and open the plugin twice.
+5. L2 and L3 with two real scores and a real linked part.
+6. Loading a `.drm` file as README describes.
+
+## Reproduce
+```sh
+python3 -B qa/probe.py                 # all cases; or name some, e.g. linked tremolo
+python3 -B qa/eid_save.py
+node --test tests/*.test.js
+```

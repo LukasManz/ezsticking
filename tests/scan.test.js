@@ -12,7 +12,7 @@ const NAMES = ["Accent", "Marcato", "Staccato", "Tenuto", "AccentStaccato", "Ten
 const ids = () => Object.fromEntries(NAMES.map((name, i) => [name, 100 + i]))
 
 function load(SymId, Direction = { AUTO: 0 }) {
-    return vm.runInNewContext(source + "\n({ isPart, selectionScope, inScope, scan, stems, accents, plan, planStems, planAccents })",
+    return vm.runInNewContext(source + "\n({ isPart, selectionScope, linkGroups, inScope, scan, stems, accents, plan, planStems, planAccents })",
         { Element: { CHORD: 7, STICKING: 8 }, SymId, Direction })
 }
 
@@ -228,7 +228,7 @@ const plain = value => JSON.parse(JSON.stringify(value))
 test("a range becomes a plain scope with exclusive ends and a label", () => {
     const { selectionScope } = load(ids())
     assert.deepEqual(plain(selectionScope(selected(2, 6))), { startTick: 960, endTick: 2880,
-        startStaff: 1, endStaff: 4, hidden: [], label: "Snare Line \u2013 Cymbal Line, m. 2\u20133" })
+        startStaff: 1, endStaff: 4, hidden: [], linked: false, label: "Snare Line \u2013 Cymbal Line, m. 2\u20133" })
     assert.equal(selectionScope(selected(2, 3, { endStaff: 2 })).label, "Snare Line, m. 2")
     const open = selectionScope(selected(6, null))
     assert.equal(open.endTick, Infinity)
@@ -295,16 +295,53 @@ test("every scan carries tracks, including grace notes", () => {
 test("beam spans list every member, resolve grace parents and fail safely", () => {
     const { stems, planStems, inScope } = load(ids())
     const segment = tick => ({ tick })
-    const span = elements => stems(tracks({ items: [chord({ beam: { stemDirection: 0, elements } })] }))[0].beamSpan
+    const scope = { startTick: 0, endTick: 480, startStaff: 0, endStaff: 1, hidden: [] }
+    const span = elements => stems(tracks({ items: [chord({ beam: { stemDirection: 0, elements } })] }), scope)[0].beamSpan
     assert.deepEqual(plain(span([{ track: 0, parent: segment(0) }, { track: 4, parent: segment(240) }])),
         [{ tick: 0, track: 0 }, { tick: 240, track: 4 }])
     assert.deepEqual(plain(span([{ track: 1, parent: { parent: segment(480) } }])), [{ tick: 480, track: 1 }])
     for (const elements of [undefined, [], [null], [{ track: 0 }], [{ parent: segment(0) }]])
         assert.equal(span(elements), null)
-    assert.equal(stems(tracks({ items: [chord()] }))[0].beamSpan, null)
+    assert.equal(stems(tracks({ items: [chord()] }), scope)[0].beamSpan, null)
 
-    const unreadable = stems(tracks({ items: [chord({ beam: { stemDirection: 0 } })] }))
-    const scope = { startTick: 0, endTick: 480, startStaff: 0, endStaff: 1, hidden: [] }
+    const unreadable = stems(tracks({ items: [chord({ beam: { stemDirection: 0 } })] }), scope)
     assert.equal(planStems(unreadable, 1, member => inScope(member, scope)).reasons["Cannot read beam"], 1)
     assert.equal(planStems(unreadable, 1, null).changes.length, 1)
+})
+
+test("both chords of a two-note tremolo share a span", () => {
+    const { stems } = load(ids())
+    // MuseScore wraps the same tremolo in different objects.
+    const half = id => chord({ tremoloTwoChord: { id, is: other => other.id === id } })
+    const host = tracks({ items: { 0: half(1), 4: chord() } }, { items: { 0: half(1) } },
+        { items: { 0: half(2) } }, { items: { 0: half(2) } })
+    const scope = { startTick: 0, endTick: 480, startStaff: 0, endStaff: 1, hidden: [] }
+    assert.deepEqual(plain(Array.from(stems(host, scope), row => row.tremoloSpan && row.tremoloSpan.map(m => m.tick))),
+        [[0, 480], null, [0, 480], [960, 1440], [960, 1440]])
+    assert.ok(stems(host, null).every(row => row.tremoloSpan === null))
+})
+
+test("stems on hidden staves count by duration, since none are drawn", () => {
+    const { stems } = load(ids())
+    const bare = (show, ticks, props) => chord({ stem: null, staff: { show }, duration: { ticks }, ...props })
+    const quarter = bare(false, 480), dotted = bare(false, 1680)
+    same(stems(tracks({ items: [quarter, dotted, bare(false, 1920), bare(false, 480, { noStem: true })] })), [quarter, dotted])
+    assert.equal(stems(tracks({ items: [bare(true, 480)] })).length, 0)
+})
+
+test("a scope tells when linked staves outside it change too", () => {
+    const { selectionScope, linkGroups } = load(ids())
+    const host = selected(2, 3, { endStaff: 2 })
+    const staff = id => ({ id, is: other => other.id === id })
+    assert.deepEqual(plain(linkGroups(host)), [0, 1, 2, 3])
+    // Every staff of a score with parts has a primary, usually itself.
+    host.staves.forEach((item, i) => { item.primaryStaff = staff(i) })
+    assert.equal(selectionScope(host).linked, false)
+    host.staves[3].primaryStaff = staff(1)
+    assert.deepEqual(plain(linkGroups(host)), [0, 1, 2, 1])
+    assert.equal(selectionScope(host).linked, true)
+    host.selection.endStaff = 4
+    assert.equal(selectionScope(host).linked, false)
+    host.staves[3].show = false
+    assert.equal(selectionScope(host).linked, true)
 })
