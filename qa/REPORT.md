@@ -1,3 +1,31 @@
+# EzSticking overnight stress test, 0.6.0
+
+Started 2026-12-27 on branch `bugs_test_2`, MuseScore Studio 4.7.8, macOS. **In progress.** The older 0.5.0 report follows below.
+
+## Resume here
+1. `node --test tests/*.test.js`, every `tests/*.py`, then `python3 -B qa/fuzz.py <first seed> <scores> <steps>`.
+2. `qa/fuzz.py` runs random scores in real windows and checks every step without using the plugin's own planning code. `fuzz.js` holds the checks, `randscore.py` the scores.
+3. `tests/window.py` drives a real window with a temporary profile. Give each `.mscx` file its own folder: MuseScore reads a folder of them as one project and can open the wrong one.
+
+Baseline before any change: 126 Node tests and all five MuseScore suites passed.
+
+## Fixed and verified
+Each has a case in `tests/regress.py` that failed before the fix and passes after it.
+
+| # | Severity | Problem | Test |
+| --- | --- | --- | --- |
+| 1 | High | Undoing a stem change on beamed notes set every stem in the beam to automatic. Directions set by hand were lost, and the dialog's Undo refused. | `stemundo` |
+| 2 | Low | A beam "joined" to nothing before it lost its own direction, so the dialog always said the score did not match and Apply never settled. | `openbeam`, `gracebeam` |
+| 3 | Low | With linked staves, a correct stem change on one staff could end with "does not match the preview". | `linkedbeam` |
+| 4 | Medium | On hidden staves, undoing a second size change restored 10 pt instead of the size before it, and the dialog's Undo refused. | `hiddensize` |
+
+## Investigated, not plugin bugs
+- **No unsaved-changes mark after Save, then Undo.** MuseScore does the same with its own edits: undoing to the state in which the file was opened counts as unmodified, and the score closes without asking. Save again after such an Undo.
+- **Save with the plugin window in front.** Command-S works.
+- **Beams on linked staves.** MuseScore copies chord directions to a linked staff, but not the direction of a beam. Beamed stems on the copy can stay as they were.
+
+---
+
 # EzSticking 0.5.0: consolidated QA report
 
 2026-12-27, MuseScore Studio 4.7.8 on macOS, commit 8d4ab97. Plugin source was not changed.
