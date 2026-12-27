@@ -34,7 +34,13 @@ function apply(score, changes) {
                 continue
             }
             if (element.text !== change.text) element.text = change.text
-            if (change.size !== null) element.fontSize = change.size
+            if (change.size !== null) {
+                element.fontSize = change.size
+                // MuseScore notes the size in the text, but not on a hidden
+                // staff. Undoing a later edit would then lose this size.
+                if (element.text === change.text)
+                    element.text = change.text.replace(/[RLrl](?=(?:\s|<\/[bius]>)*$)/, '<font size="' + change.size + '"/>$&')
+            }
             if (!stickingMatches(element, change))
                 throw new Error("MuseScore could not update a sticking.")
         }

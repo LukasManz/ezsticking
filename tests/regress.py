@@ -46,6 +46,10 @@ function chords() {
 function directions() { return chords().map(function(c) { return c.stemDirection }).join("") }
 """
 
+def sticking(text):
+    return f"<Sticking><text>{text}</text></Sticking>"
+
+
 CASES = {
     # MuseScore's undo of a beam edit wipes the directions of its chords.
     "stemundo": (
@@ -114,21 +118,58 @@ CASES = {
             check(directions() === String(direction).repeat(4), directions())
         }
         """),
+    # MuseScore does not note a new size in text on a hidden staff, which
+    # breaks a later undo.
+    "hiddensize": (
+        sticking("r") + chord(kind="quarter") + sticking("<i>l</i>")
+        + chord(kind="quarter") + REST, """
+        // A size tag in the text wins over the property.
+        function sizes() {
+            return Scan.scan(curScore).map(function(r) {
+                var tag = /size="([^"]*)"/.exec(r.element.text)
+                return r.element.text.replace(/<[^>]*>/g, "") + (tag ? tag[1] : r.element.fontSize)
+            }).join(" ")
+        }
+        entireScore.checked = true
+        resizeBox.checked = true
+        baseField.text = "9"
+        applyButton.clicked()
+        check(sizes() === "R9 L9", "first " + sizes())
+        baseField.text = "11"
+        applyButton.clicked()
+        check(sizes() === "R11 L11", "second " + sizes())
+        undo()
+        check(sizes() === "R9 L9", "undo " + sizes())
+        redo()
+        check(sizes() === "R11 L11", "redo " + sizes())
+        undoButton.clicked()
+        check(notice === "Last Apply undone." && sizes() === "R9 L9", "dialog undo " + sizes())
+        undoButton.clicked()
+        check(notice === "Last Apply undone." && sizes() === "r10 l10", "second dialog undo " + sizes())
+        """, True),
 }
 
 
+def part(number, show):
+    return (f'<Part><Staff id="{number}"><StaffType group="percussion"><name>perc5Line</name></StaffType>'
+            f'<defaultClef>PERC</defaultClef></Staff><trackName>Drums {number}</trackName><show>{show}</show>'
+            '<Instrument id="drumset"><trackName>Drums</trackName><useDrumset>1</useDrumset><Drum pitch="38">'
+            '<head>normal</head><line>3</line><voice>0</voice><name>Snare</name><stem>1</stem></Drum></Instrument></Part>')
+
+
 def write(home, name):
+    body, _, *hidden = CASES[name]
+    # A hidden case gets its notes on a hidden second part.
+    bodies = [REST + REST, body] if hidden else [body]
     # MuseScore reads a folder of .mscx files as one project, so never share one.
     path = home / name / (name + ".mscx")
     path.parent.mkdir()
     path.write_text(
         '<?xml version="1.0" encoding="UTF-8"?><museScore version="4.60"><Score><Division>480</Division>'
-        '<Part><Staff id="1"><StaffType group="percussion"><name>perc5Line</name></StaffType>'
-        '<defaultClef>PERC</defaultClef></Staff><trackName>Drums</trackName><Instrument id="drumset">'
-        '<trackName>Drums</trackName><useDrumset>1</useDrumset><Drum pitch="38"><head>normal</head><line>3</line>'
-        '<voice>0</voice><name>Snare</name><stem>1</stem></Drum></Instrument></Part><Staff id="1"><Measure><voice>'
-        "<TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>" + CASES[name][0]
-        + "</voice></Measure></Staff></Score></museScore>")
+        + "".join(part(i + 1, 0 if i else 1) for i in range(len(bodies)))
+        + "".join(f'<Staff id="{i + 1}"><Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>'
+                  f"{notes}</voice></Measure></Staff>" for i, notes in enumerate(bodies))
+        + "</Score></museScore>")
     return path
 
 

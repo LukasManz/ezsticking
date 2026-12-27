@@ -27,7 +27,8 @@ test("one undo command combines size-only and case-only changes", () => {
     const host = score()
     const left = { text: "l", get fontSize() { return 10 },
         set fontSize(value) { assert.fail("unexpected size write") } }
-    const right = { get text() { return "R" },
+    // MuseScore notes the new size in the text by itself.
+    const right = { get text() { return this.fontSize === 10 ? "R" : '<font size="15"/>R' },
         set text(value) { assert.fail("unexpected text write") }, fontSize: 10 }
     assert.equal(apply(host, [
         { element: left, text: "L", size: null },
@@ -36,6 +37,15 @@ test("one undo command combines size-only and case-only changes", () => {
     assert.equal(left.text, "L")
     assert.equal(right.fontSize, 15)
     assert.deepEqual(host.commands, ["start", "commit"])
+})
+
+test("note the size in text that MuseScore leaves alone, as on hidden staves", () => {
+    for (const [text, expected] of [["r", '<font size="12.5"/>r'], ["<b><i> l</i></b>", '<b><i> <font size="12.5"/>l</i></b>'],
+                                    ['<font face="Leland"/>R ', '<font face="Leland"/><font size="12.5"/>R ']]) {
+        const element = { text, fontSize: 10 }
+        assert.equal(apply(score(), [{ element, text, size: 12.5 }]), 1)
+        assert.deepEqual(element, { text: expected, fontSize: 12.5 })
+    }
 })
 
 test("accept a matching inline tag automatically inserted by MuseScore", () => {
