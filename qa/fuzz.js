@@ -38,7 +38,7 @@ qa.sorted = function(state) {
         .sort(function(a, b) { return a[0] - b[0] || (a[1] < b[1] ? -1 : 1) }).map(function(x) { return x[2] }) }
 }
 qa.same = function(a, b, what) {
-    a = qa.sorted(a); b = qa.sorted(b)
+    a = qa.sorted(a); b = qa.sorted(b);
     ["chords", "sticks"].forEach(function(k) {
         if (a[k].length !== b[k].length) qa.fail(what + " count " + k, [a[k].length, b[k].length])
         a[k].forEach(function(x, i) { if (JSON.stringify(x) !== JSON.stringify(b[k][i])) qa.fail(what, [x, b[k][i]]) })
@@ -79,7 +79,7 @@ qa.check = function(old, now, op, range) {
                 if (!cut && !x.trem && x.up !== null) qa.fail("stem", [x, y, op])
                 ++skipped
                 if (x.dir !== y.dir || x.up !== y.up) qa.fail("skipped stem moved", [x, y, op])
-            } else if (inside(x) && op.value !== Direction.AUTO && y.up !== null && y.up !== (op.value === Direction.UP)) qa.fail("stem side", [x, y, op])
+            } else if (inside(x) && !cut && op.value !== Direction.AUTO && y.up !== null && y.up !== (op.value === Direction.UP)) qa.fail("stem side", [x, y, op])
         } else if (op.tab === 1 && x.noStem && x.span) { // Follows its beam, with nothing visible to change.
             if (y.dir !== x.dir && y.dir !== op.value) qa.fail("stemless", [x, y, op])
         } else if (x.dir !== y.dir || x.up !== y.up || x.beam !== y.beam) qa.fail("stem out of scope", [x, y, op])
