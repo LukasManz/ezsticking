@@ -10,6 +10,59 @@ function isPart(score) {
     return false
 }
 
+// The selected range as plain values, or null without a readable one, so an
+// unknown range never edits anything. End bounds are exclusive.
+function selectionScope(score) {
+    var selection = score.selection
+    var staves = score.staves
+    if (!selection || selection.isRange !== true || !staves) return null
+    var first = selection.startSegment
+    var end = selection.endSegment
+    // A null end segment is the end of the score. Undefined is unreadable.
+    if (!first || end === undefined) return null
+    var scope = { startTick: first.tick, endTick: end ? end.tick : Infinity,
+                  startStaff: selection.startStaff, endStaff: selection.endStaff, hidden: [], label: "" }
+    if (typeof scope.startStaff !== "number" || typeof scope.endStaff !== "number"
+            || typeof scope.startTick !== "number" || !(scope.startTick < scope.endTick)) return null
+
+    var names = []
+    for (var i = scope.startStaff; i < scope.endStaff; ++i) {
+        var staff = staves[i]
+        if (!staff || typeof staff.show !== "boolean") return null
+        if (!staff.show || (staff.part && staff.part.show === false))
+            scope.hidden.push(i)
+        else
+            names.push((staff.part && staff.part.partName) || "Staff " + (i + 1))
+    }
+    if (!names.length) return null
+    scope.label = names[0]
+    // Shared names collapse only if nothing else lies between them.
+    if (names.some(function(name) { return name !== names[0] })) scope.label += " \u2013 " + names[names.length - 1]
+
+    // The end segment can follow a clef or key change in its own measure, so
+    // step back to the last segment that is really inside the range.
+    var last = end || score.lastSegment
+    while (last && last.tick >= scope.endTick) last = last.prev
+    var from = measureNumber(first)
+    var to = measureNumber(last)
+    if (from !== null) scope.label += ", m. " + from + (to !== null && to !== from ? "\u2013" + to : "")
+    return scope
+}
+
+function measureNumber(segment) {
+    var measure = segment && segment.parent
+    return measure && typeof measure.no === "number" ? measure.no + 1 : null
+}
+
+// Unreadable positions compare as false, so they are never in scope.
+function inScope(row, scope) {
+    if (!scope) return false
+    var staff = Math.floor(row.track / 4)
+    return row.tick >= scope.startTick && row.tick < scope.endTick
+        && staff >= scope.startStaff && staff < scope.endStaff
+        && scope.hidden.indexOf(staff) < 0
+}
+
 // Names from SymId that this MuseScore version lacks. An undefined entry
 // would otherwise match any mark whose symbol is unreadable.
 function missingSymbols(names) {
@@ -70,29 +123,47 @@ function scan(score) {
                 if (accent === null)
                     reason = "Cannot read articulations"
             }
-            entries.push({ element: element, tick: segment.tick, accent: accent, marcato: marcato, reason: reason })
+            entries.push({ element: element, tick: segment.tick, track: track, accent: accent, marcato: marcato, reason: reason })
         }
     }
     return entries
 }
 
+// Position of every beam member, or null if any cannot be read. All members
+// matter, since a beam can pass through a hidden staff between its ends.
+function beamSpan(beam) {
+    var elements = beam.elements
+    if (!elements || !elements.length) return null
+    var span = []
+    for (var i = 0; i < elements.length; ++i) {
+        var element = elements[i]
+        // A grace chord's parent is its main chord, whose parent is the segment.
+        var parent = element && element.parent
+        while (parent && typeof parent.tick !== "number") parent = parent.parent
+        if (!parent || typeof element.track !== "number") return null
+        span.push({ tick: parent.tick, track: element.track })
+    }
+    return span
+}
+
 function stems(score) {
     var rows = []
-    function visit(chord, tick) {
+    function visit(chord, tick, track) {
         var grace = chord.graceNotes
         for (var g = 0; g < grace.length; ++g)
-            visit(grace[g], tick)
+            visit(grace[g], tick, track)
         // Count one stem per chord, including chords without sticking text.
         if (chord.noStem || !chord.stem) return
         var beam = chord.beam
-        rows.push({ element: chord, tick: tick, direction: chord.stemDirection,
-                    beamDirection: beam ? beam.stemDirection : null })
+        rows.push({ element: chord, tick: tick, track: track, direction: chord.stemDirection,
+                    beamDirection: beam ? beam.stemDirection : null,
+                    beamSpan: beam ? beamSpan(beam) : null })
     }
     for (var segment = score.firstSegment(); segment; segment = segment.next) {
         for (var track = 0; track < score.ntracks; ++track) {
             var chord = segment.elementAt(track)
             if (chord && chord.type === Element.CHORD)
-                visit(chord, segment.tick)
+                visit(chord, segment.tick, track)
         }
     }
     return rows
@@ -118,10 +189,10 @@ function accents(score) {
         throw new Error("Accent position is unavailable. This MuseScore version does not expose automatic direction.")
     var symbols = names.map(function(name) { return SymId[name] })
     var rows = []
-    function visit(chord, tick) {
+    function visit(chord, tick, track) {
         var grace = chord.graceNotes
         for (var g = 0; g < grace.length; ++g)
-            visit(grace[g], tick)
+            visit(grace[g], tick, track)
         var marks = chord.articulations
         if (!marks || typeof marks.length !== "number")
             throw new Error("Accent position is unavailable. This MuseScore version does not expose articulations.")
@@ -131,7 +202,7 @@ function accents(score) {
             if (known && symbols.indexOf(mark.symbol) < 0) continue
             var readable = known && typeof mark.articulationAnchor === "number"
                     && typeof mark.direction === "number"
-            rows.push({ element: mark, tick: tick,
+            rows.push({ element: mark, tick: tick, track: track,
                         anchor: readable ? mark.articulationAnchor : null,
                         glyph: readable ? mark.direction : null,
                         reason: readable ? "" : "Cannot read articulation" })
@@ -141,7 +212,7 @@ function accents(score) {
         for (var track = 0; track < score.ntracks; ++track) {
             var chord = segment.elementAt(track)
             if (chord && chord.type === Element.CHORD)
-                visit(chord, segment.tick)
+                visit(chord, segment.tick, track)
         }
     }
     return rows

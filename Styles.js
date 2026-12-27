@@ -70,15 +70,23 @@ function plan(rows, mode, baseSize, accentDelta) {
     return result
 }
 
-function planStems(rows, direction) {
-    var changes = []
+// Changing one chord flips its whole beam, so a scoped plan skips beams with
+// members elsewhere. Without an inside check, plan the entire score.
+function planStems(rows, direction, inside) {
+    var result = { changes: [], unchanged: 0, skipped: 0, reasons: {} }
     for (var i = 0; i < rows.length; ++i) {
         var row = rows[i]
-        if (row.direction !== direction ||
+        if (inside && row.beamDirection !== null && !row.beamSpan)
+            skip(result, "Cannot read beam")
+        else if (inside && row.beamSpan && !row.beamSpan.every(inside))
+            skip(result, "Beam extends outside the selection")
+        else if (row.direction !== direction ||
                 (row.beamDirection !== null && row.beamDirection !== direction))
-            changes.push({ element: row.element, direction: direction })
+            result.changes.push({ element: row.element, direction: direction })
+        else
+            result.unchanged++
     }
-    return { changes: changes, unchanged: rows.length - changes.length, skipped: 0, reasons: {} }
+    return result
 }
 
 // MuseScore's articulation anchor values: 0 above, 1 below, 2 automatic.

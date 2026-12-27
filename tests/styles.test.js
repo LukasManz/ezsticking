@@ -4,9 +4,9 @@ const assert = require("node:assert/strict")
 const vm = require("node:vm")
 const fs = require("node:fs")
 const path = require("node:path")
-const plan = vm.runInNewContext(
-    fs.readFileSync(path.join(__dirname, "..", "Styles.js"), "utf8") + "\nplan"
-)
+const source = ["Scan.js", "Styles.js"].map(name =>
+    fs.readFileSync(path.join(__dirname, "..", name), "utf8")).join("\n")
+const { plan, planStems, inScope } = vm.runInNewContext(source + "\n({ plan, planStems, inScope })")
 
 function row(text, accent, fontSize = 10) {
     return { element: { text, fontSize }, accent }
@@ -109,4 +109,25 @@ test("decimal increments match saved inline and host sizes", () => {
     assert.equal(result.changes[0].text, '<font size="11.4"/>R')
     apply(result)
     assert.equal(plan(rows, 3, 10.1, 1.3).unchanged, 2)
+})
+
+test("scoped stem plans skip beams that leave the selection", () => {
+    const scope = { startTick: 480, endTick: 960, startStaff: 1, endStaff: 4, hidden: [2] }
+    const stem = (...members) => ({ element: {}, direction: 0, beamDirection: members.length ? 0 : null,
+        beamSpan: members.length ? members.map(([tick, track]) => ({ tick, track })) : null })
+    const inside = [stem(), stem([480, 4], [720, 7]), stem([480, 4], [480, 12])]
+    const cut = [
+        stem([240, 4], [480, 4]), // starts before
+        stem([720, 4], [960, 4]), // reaches the exclusive end
+        stem([480, 4], [480, 0]), // staff above
+        stem([480, 12], [480, 16]), // staff below
+        stem([480, 4], [600, 8], [720, 12]) // only the middle member is hidden
+    ]
+    const rows = [...inside, ...cut]
+    const result = planStems(rows, 1, member => inScope(member, scope))
+    assert.deepEqual(Array.from(result.changes, change => rows.findIndex(row => row.element === change.element)), [0, 1, 2])
+    assert.equal(result.skipped, cut.length)
+    assert.equal(result.reasons["Beam extends outside the selection"], cut.length)
+    assert.equal(planStems(rows, 1, null).changes.length, rows.length)
+    assert.equal(planStems(rows, 1).skipped, 0)
 })
