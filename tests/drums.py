@@ -1,0 +1,67 @@
+"""Compare percussion score edits to an untouched MuseScore conversion."""
+
+from pathlib import Path
+import shutil
+import tempfile
+import xml.etree.ElementTree as ET
+from zipfile import ZipFile
+
+from host import HERE, launch
+
+CASES = {
+    "control": ("rLRl", [10] * 4),
+    "stems": ("rLRl", [10] * 4),
+    "mode0": ("RLRL", [11] * 4),
+    "mode1": ("rlrl", [11] * 4),
+    "mode2": ("Rlrl", [11] * 4),
+    "mode3": ("RLRL", [13, 11, 11, 11]),
+    "headGroup": ("rLRl", [10] * 4),
+    "line": ("rLRl", [10] * 4),
+}
+
+
+def read_score(path, expected):
+    with ZipFile(path) as archive:
+        score = ET.fromstring(archive.read(next(
+            name for name in archive.namelist() if name.endswith(".mscx")
+        ))).find("Score")
+    if path.stem == "stems":
+        chords = score.findall("./Staff//Chord")
+        assert [c.findtext("StemDirection") for c in chords] == ["down"] * 4
+        for chord in chords:
+            chord.remove(chord.find("StemDirection"))
+    labels = score.findall(".//Sticking")
+    hands = "".join("".join(label.find("text").itertext()) for label in labels)
+    sizes = [float(label.findtext("size", "10")) for label in labels]
+    assert (hands, sizes) == expected, (hands, sizes)
+    # Fresh imports generate unique IDs. Everything else, including the
+    # entire custom drum map, chord, note and articulation XML, must match.
+    for parent in score.iter():
+        for child in list(parent):
+            if child.tag in ("eid", "Sticking"):
+                parent.remove(child)
+    return ET.tostring(score)
+
+
+def run(home):
+    jobs = []
+    for name in CASES:
+        source = home / (name + ".mscx")
+        shutil.copy(HERE / "fixtures/drums.mscx", source)
+        jobs.append({"in": str(source), "out": str(home / (name + ".mscz"))})
+    log = launch(home, jobs, (HERE / "drums.qml.in").read_text())
+    for name, expected in CASES.items():
+        geometry = "[[37,1,1,0.5],[38,0,4,2],[40,0,6,3],[38,0,4,2]]"
+        assert f"Drums passed {name} {geometry}" in log, [
+            line for line in log.splitlines() if "Drums" in line or "qml:" in line
+        ]
+        score = read_score(home / (name + ".mscz"), expected)
+        if name == "control":
+            control = score
+        assert score == control, name
+        print(name, "OK")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="ezsticking-drums-") as directory:
+        run(Path(directory))

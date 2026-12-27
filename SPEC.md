@@ -1,0 +1,94 @@
+# EzSticking | MuseScore 4 plugin specification
+
+**Status** — Version 0.3.1 · **First test target** — MuseScore Studio 4.7.4 on macOS
+
+A percussion arranger can restyle every supported sticking in the open score in one operation. The plugin keeps the written hands and rhythms intact. Changing a style takes one choice and one click, with one Undo to restore the original score.
+
+## Stem direction
+
+The **Stem direction** tab sets all existing stems in the full score to **Stems up** or **Stems down**, independent of sticking text and size settings. Count one per chord across all staves and voices, including grace notes. Ignore rests and stemless chords. Set the direction explicitly on chords and shared beams. An automatic direction counts as a change. Preview counts, stale score detection, percussion checks and one undo command per Apply also apply here.
+
+## Accent position
+
+The **Accent position** tab puts every accent, marcato, staccato and tenuto in the full score above or below the staff, independent of stickings. Include their combined glyphs, on main and grace chords in all staves and voices. Leave other articulations, such as staccatissimo, alone. Accept MuseScore's layout of staccatos and tenutos close to the note, which can fall inside the staff. Set the articulation anchor explicitly and return the direction to automatic, since direction swaps the glyph without moving it. Preserve manual offsets. Preview counts, stale score detection, percussion checks and one undo command per Apply also apply here.
+
+## Four styles
+
+The same four strokes appear in each example. Strokes 1 and 4 carry accents. The input is `r L r l`, with one sticking per stroke.
+
+| Style in the dialog | Result | Font size |
+| --- | --- | --- |
+| All uppercase | R L R L | Preserve or set base size |
+| All lowercase | r l r l | Preserve or set base size |
+| Uppercase accents | R l r L | Preserve or set base size |
+| Larger accents | **R** L R **L** | 11 pt, 10 pt, 10 pt, 11 pt |
+
+Bold illustrates larger type in this table. The plugin never toggles bold. **Larger accents** uppercases every eligible letter and sets both sizes explicitly. All four modes share a base size. In **Larger accents**, the accent increase is relative to that base. The defaults are 10 pt and +1 pt. Changing the base to 12 pt brings accents to 13 pt. Reapplying the style never compounds the increase.
+
+## User flow
+
+1. Open a score and run **Plugins → EzSticking**. No selection is required.
+2. The dialog shows **Entire score · All staves and voices** even when a passage is selected. Choose one of the four styles. Show a short example with accent marks above the affected strokes.
+3. In the first three modes, enable **Set a common text size** to set all eligible letters to the base size. Otherwise preserve existing sizes. In **Larger accents**, show the base, editable increase and computed total. Accept 1–100 pt in 0.1 pt steps, with at least 0.1 pt of increase and at most 100 pt total. Disable Apply on invalid input.
+4. Before writing, show counts for elements that would change, already match, or would be skipped. Expand skipped counts by reason. Disable Apply when nothing would change. Cancel closes without edits.
+5. **Apply** updates the score in a single undoable operation and reports the actual counts. Read the updated stickings and keep the controls available for another Apply. Each batch has its own undo command. Close leaves applied changes in the score. Leave saving to the user.
+
+If no score is open, prompt the user to open one. If no native stickings exist, show “No stickings found. To add one, select a note and choose Add → Text → Sticking.”
+
+## Which markings change?
+
+These rules apply to all four styles.
+
+- **Scope.** Process the active full score from first to last measure, including hidden staves. Visit written music once, regardless of playback repeats. A selection never narrows the operation. If launched from a linked part, ask the user to open the full score. Let MuseScore handle linked updates.
+- **Identity.** Only process native Sticking elements created through **Add → Text → Sticking** or their equivalent. Ignore lyrics, fingerings, staff text and other text even when they contain only R or L. Never search and replace across all score text.
+- **Content.** Accept one plain `R`, `L`, `r` or `l` with optional surrounding whitespace. Preserve whitespace. Skip and count unsupported native entries such as `RL`, `(R)`, `R/L`, empty text, inline symbols and mixed formatting. A multi-letter label may describe several strokes with different accents.
+- **Formatting.** Preserve font family, weight, italics, placement, offsets, visibility, color and style association. Change only letter case and, where requested, element size. Leave global styles, notes, articulations and playback untouched when applying a sticking style. MuseScore may reflow the layout.
+- **Switching styles.** With common sizing off, case-only styles retain any size differences, including those from a previous **Larger accents** pass. Use Undo to recover prior sizes immediately after that pass. Enable common sizing to remove size differences.
+
+## How accents are determined
+
+Only the two accent-based styles need a chord match. The two uniform styles can change an eligible sticking even when its musical anchor is unclear.
+
+1. Match the exact segment and track (staff and voice) of the sticking. Ignore grace-note accents when evaluating the main chord.
+2. Count only the regular accent (>) above or below the chord. Every notehead in a chord shares this decision.
+3. Marcato, tenuto, staccato, combined glyphs, dynamics, velocity and existing letter case never imply an accent. A separate regular accent still counts if another mark is also present.
+4. Skip rests, missing chords and unreadable articulation data in accent modes. Never borrow an accent from another staff, neighboring beat or unrelated voice.
+
+## Implementation plan and feasibility checks
+
+Build a local QML plugin with JavaScript transformation logic. Verify the following in the installed host before committing to a minimum supported MuseScore 4 version.
+
+| Check | Evidence required before implementation proceeds |
+| --- | --- |
+| Discover native stickings | A read-only probe finds every native entry exactly once across staves and voices, distinguishes other text types and identifies the active score versus a part. |
+| Resolve accents | Record the anchor, track and articulation identifiers exposed for plain, combined, inverted and grace-note cases. Use stable identifiers independent of UI language. |
+| Preserve formatting | Round-trip case and point-size edits on a disposable score. Confirm formatting and links survive save and reopen, and a second run still recognizes resized letters. |
+| Protect edits | Confirm one Undo and Redo cover the whole batch. Test rollback after a forced mid-batch failure and verify no partial changes remain. |
+
+Keep scanning, deciding and writing separate. Build a read-only change list for the preview. On Apply, verify the score and proposed edits still match the preview. If anything changed, refresh the preview and require a new Apply. Write only differences. If a required capability is unavailable, disable the affected operation and explain why. Never silently substitute a different style.
+
+## Acceptance tests
+
+Create a small reference score with the four-stroke pattern above, a second staff, overlapping voices and a linked part. Record the MuseScore version and OS for each test run.
+
+| Test | Expected result |
+| --- | --- |
+| Run each style from the original pattern | Case and size match the example table, including the last stroke. |
+| Select only measure 1 in a multi-measure score | Eligible stickings in later measures and on other staves also change. |
+| Put an accent in one of two simultaneous voices | Only the matching voice receives emphasis. An ambiguous sticking is skipped in accent modes. |
+| Compare regular accent, marcato, combined accent-staccato, tenuto and a dynamic | Only the regular accent receives emphasis. Moving a mark below the chord does not change the result. |
+| Mix native R, staff-text R, lyric L and native RL | Only native R is eligible. RL contributes one skip. Unrelated text contributes no counts. |
+| Apply 11/15 pt twice, then lowercase in the same dialog | Second pass proposes zero changes. Lowercase preserves 11/15 pt unless common sizing is enabled. |
+| Cancel, enter invalid sizes, open a part or run on an empty score | No score edits or undo entries. The dialog explains any blocked operation. |
+| Check percussion before each Apply | If layout would remap a shot or move a note, stop before starting an edit. Check grace notes and instrument changes too. |
+| Apply, undo, redo, save and reopen | Original mixed case and sizes return in one Undo. Redo restores the result, which persists after reopening. Check the linked part for duplicate edits. |
+
+## Deferred features
+
+Selection-only processing, automatic sticking generation, grouped hands, feet, conversion of legacy text and live formatting during note entry are deferred.
+
+## References
+
+- [MuseScore Studio handbook — Other percussion notation](https://handbook.musescore.org/idiomatic-notation/percussion/other-percussion-notation) describes native sticking entry.
+- [Articulations](https://handbook.musescore.org/notation/expressive-markings/articulations) distinguishes accent, marcato and other marks and describes combined articulations.
+- [Plugins](https://handbook.musescore.org/customization/plugins) covers installation, enabling and version compatibility. These handbook pages document editor behavior. The plugin API checks above remain open.

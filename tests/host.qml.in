@@ -1,0 +1,41 @@
+import QtQuick
+import MuseScore 3.0
+import "Scan.js" as Scan
+import "Styles.js" as Styles
+import "Batch.js" as Batch
+
+// The CLI loads a copy of this wrapper beside the production modules.
+MuseScore {
+    title: "EzSticking host tests"
+    onRun: {
+        var test = curScore.scoreName.split(".")[0]
+        var mode = { upper: 0, lower: 1, mixed: 2, large: 3, preserve: 1,
+                     resize: 3, rollback: 0 }[test]
+        var size = test === "preserve" ? null : test === "resize" ? 12.1 : 11
+        var extra = test === "resize" ? 4.2 : 4
+        var rows = Scan.scan(curScore)
+        if (Scan.isPart(curScore) || rows.length !== 7)
+            throw new Error("Expected seven native stickings in the full score")
+        var plan = Styles.plan(rows, mode, size, extra)
+        if (plan.skipped !== 1 || plan.changes.length !== 6)
+            throw new Error("Expected six changes and one unsupported entry")
+        if (test === "rollback") {
+            // Throw on a second write, after one real score mutation.
+            plan.changes[1].element = null
+            var failed = false
+            try {
+                Batch.apply(curScore, plan.changes)
+            } catch (error) {
+                failed = true
+            }
+            if (!failed) throw new Error("Expected a write failure")
+        } else {
+            if (Batch.apply(curScore, plan.changes) !== 6)
+                throw new Error("Unexpected change count")
+            var again = Styles.plan(Scan.scan(curScore), mode, size, extra)
+            if (again.changes.length || again.unchanged !== 6 || again.skipped !== 1)
+                throw new Error("The second pass should be a no-op")
+        }
+        console.log("EzSticking passed", test)
+    }
+}

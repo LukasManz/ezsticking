@@ -1,0 +1,107 @@
+// Injected into the production dialog for CLI tests. Exercise live controls,
+// including bindings and handlers, without showing a window.
+function check(ok, name) {
+    if (!ok)
+        throw new Error("Dialog check failed: " + name + " " + issue)
+}
+
+function testDialog() {
+    if (curScore.scoreName.split(".")[0] === "bare") {
+        check(!issue && !rows.length && !applyButton.enabled, "no stickings")
+        tabs.currentIndex = 1
+        check(preview.changes.length === 8, "all staves and voices")
+        applyButton.clicked()
+        check(preview.unchanged === 8, "beams up")
+        down.checked = true
+        applyButton.clicked()
+        check(preview.unchanged === 8, "beams down")
+        console.log("EzSticking passed bare")
+        return
+    }
+    check(rows.length === 7, "native stickings")
+    for (var i = 0; i < 4; ++i) {
+        var radio = modeChoices.itemAt(i)
+        radio.clicked()
+        check(mode === i && radio.checked, "radio " + i)
+        check(preview.changes.length === [3, 3, 6, 3][i], "preview " + i)
+        var letters = "", marks = "", sizes = []
+        for (var j = 0; j < 4; ++j) {
+            var sample = radio.samples.itemAt(j)
+            marks += sample.children[0].text
+            letters += sample.children[1].text
+            sizes.push(sample.children[1].font.pixelSize)
+        }
+        check(letters === ["RLRL", "rlrl", "RlrL", "RLRL"][i], "letters " + i)
+        check(marks === ">  >", "marks " + i)
+        check(sizes[0] === sizes[3] && sizes[1] === sizes[2] &&
+              (i === 3 ? sizes[0] > sizes[1] : sizes[0] === sizes[1]), "sizes " + i)
+    }
+
+    check(base === 10 && extra === 1, "subtle default increase")
+    for (var value of ["", "0", "100", "11.25", "abc"]) {
+        baseField.text = value
+        check(validation && !applyButton.enabled, "invalid base " + value)
+    }
+    baseField.text = "11.2"
+    extraField.text = "0"
+    check(validation && !applyButton.enabled, "invalid increase")
+    extraField.text = "4.1"
+    check(!validation && applyButton.enabled, "decimal sizes")
+    modeChoices.itemAt(0).clicked()
+    resizeBox.checked = true
+    check(preview.changes.length === 6, "common size")
+    resizeBox.checked = false
+    check(preview.changes.length === 3, "preserve size")
+
+    // Simulate edits made after opening the dialog. Apply must stop and
+    // refresh, even when the new preview has nothing left to change.
+    var live = readScore()
+    curScore.startCmd("Edit first sticking")
+    live[0].element.text = "R"
+    curScore.endCmd()
+    applyButton.clicked()
+    check(!hasApplied && notice && preview.changes.length === 2, "stale preview")
+    curScore.startCmd("Edit remaining lowercase stickings")
+    live[4].element.text = "L"
+    live[6].element.text = "R"
+    curScore.endCmd()
+    applyButton.clicked()
+    check(!hasApplied && !applyButton.enabled && !preview.changes.length, "no-op")
+
+    modeChoices.itemAt(3).clicked()
+    applyButton.clicked()
+    check(hasApplied && !applyButton.enabled && !issue && !preview.changes.length, "completed")
+    check(modeChoices.itemAt(1).enabled && extraField.enabled, "controls stay enabled")
+    modeChoices.itemAt(1).clicked()
+    check(!notice && applyButton.enabled && preview.changes.length === 6, "second preview")
+    applyButton.clicked()
+    check(!issue && !applyButton.enabled && preview.unchanged === 6, "second apply")
+    modeChoices.itemAt(3).clicked()
+    extraField.text = "0.5"
+    check(!validation && applyButton.enabled, "half point increase")
+    applyButton.clicked()
+    check(!issue && !applyButton.enabled && preview.unchanged === 6, "third apply")
+    extraField.text = "0.1"
+    check(!notice && applyButton.enabled && preview.changes.length === 3, "fine tuning")
+    applyButton.clicked()
+    check(!issue && !applyButton.enabled && preview.unchanged === 6, "fourth apply")
+    tabs.currentIndex = 1
+    check(stems && preview.changes.length === 4, "exclude whole notes")
+    applyButton.clicked()
+    check(!issue && preview.unchanged === 4 && !applyButton.enabled, "stems up")
+    down.checked = true
+    check(!notice && preview.changes.length === 4, "reverse stems")
+    applyButton.clicked()
+    check(!issue && preview.unchanged === 4 && !applyButton.enabled, "stems down")
+    tabs.currentIndex = 2
+    check(accents && preview.changes.length === 6, "accents above preview")
+    applyButton.clicked()
+    check(!issue && preview.unchanged === 6 && !applyButton.enabled, "accents above")
+    below.checked = true
+    check(!notice && preview.changes.length === 6, "reverse accents")
+    applyButton.clicked()
+    check(!issue && preview.unchanged === 6 && !applyButton.enabled, "accents below")
+    tabs.currentIndex = 0
+    check(!stems && preview.unchanged === 6, "return to stickings")
+    console.log("EzSticking passed dialog")
+}
