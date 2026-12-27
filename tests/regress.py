@@ -221,6 +221,25 @@ CASES = {
         """, "grand"),
     # The preview follows edits made in the score while the dialog is open.
     "stalepreview": (sticking("r") + chord(kind="half") + sticking("L") + chord(kind="half"), stale),
+    # Redoing the last letter protects it again.
+    "turboredo": (
+        sticking("r") + chord(kind="half") + chord(kind="half"), """
+        function type(letter) { typeKey({ key: 0, text: letter, modifiers: 0, isAutoRepeat: false, matches: function() { return false } }) }
+        function letters() { return Scan.scan(curScore).map(function(r) { return r.element.text }).join("") }
+        tabs.currentIndex = 3
+        curScore.startCmd("Click a note")
+        curScore.selection.select(chords()[1].notes[0])
+        curScore.endCmd()
+        startTurbo()
+        type("R")
+        type("L")
+        check(atEnd && letters() === "rR", "protected " + letters())
+        undoTurbo("undo")
+        check(!atEnd && letters() === "r", "undo " + letters())
+        undoTurbo("redo")
+        type("L")
+        check(atEnd && letters() === "rR", "redo " + letters())
+        """),
 }
 
 

@@ -312,6 +312,18 @@ MuseScore {
             || !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
     }
 
+    function undoTurbo(action) {
+        var last = Turbo.lastPlace(curScore)
+        var before = last && Turbo.stickingAt(last)
+        var text = before ? before.text : ""
+        cmd("action://notation/" + action)
+        var after = last && Turbo.stickingAt(last)
+        // Redoing the letter on the last note protects it again.
+        atEnd = action === "redo" && !!after && after.text !== text
+        // Undo selects the note again, unless the edit was not a turbo one.
+        if (Turbo.position(curScore)) showTurbo(curScore.selection.elements[0])
+    }
+
     function typeKey(event) {
         claimKey(event)
         if (!event.accepted) return
@@ -328,10 +340,7 @@ MuseScore {
             // The score's own undo shortcut does not reach this window.
             var action = undoKey(event)
             if (action) {
-                cmd("action://notation/" + action)
-                atEnd = false
-                // Undo selects the note again, unless the edit was not a turbo one.
-                if (Turbo.position(curScore)) showTurbo(curScore.selection.elements[0])
+                undoTurbo(action)
                 return
             }
             if (event.key === Qt.Key_Escape) {

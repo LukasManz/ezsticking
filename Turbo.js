@@ -23,6 +23,12 @@ function step(place, forward) {
     return null
 }
 
+// The selected note's place if no chord follows it, or null.
+function lastPlace(score) {
+    var place = position(score)
+    return place && !step(place, true) ? place : null
+}
+
 // A note can have several stickings.
 function stickingsAt(place) {
     var annotations = place.segment.annotations
