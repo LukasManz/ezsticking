@@ -5,7 +5,99 @@ function check(ok, name) {
         throw new Error("Dialog check failed: " + name + " " + issue)
 }
 
+// Stands in for the scan after a commit. The fault throws or edits the score.
+property var fault: null
+function testRescan() {
+    var run = fault
+    fault = null
+    if (run) run()
+    return readScore()
+}
+
+function testPostCommit() {
+    var other = [
+        function() { modeChoices.itemAt(1).clicked() },
+        function() { down.checked = true },
+        function() { below.checked = true }
+    ]
+    var bump = [
+        function(row) { row.element.text = "R" },
+        function(row) { row.element.stemDirection = Direction.UP },
+        function(row) { row.element.articulationAnchor = 0 }
+    ]
+    for (var t = 0; t < 3; ++t) {
+        tabs.currentIndex = t
+        var planned = preview.changes.length
+        check(planned > 1, "post-commit preview " + t)
+        fault = function() { throw new Error("Simulated rescan failure") }
+        applyButton.clicked()
+        check(hasApplied && issue.indexOf("The edit was applied") === 0 && issue.indexOf("Undo") > 0
+              && issue.indexOf("Simulated") > 0, "rescan failure is reported " + t)
+        check(!notice && !showingResult && !preview && !rows.length, "no stale counts " + t)
+        loadScore()
+        check(!issue && !preview.changes.length && preview.unchanged >= planned, "edit was committed " + t)
+
+        other[t]()
+        check(preview.changes.length > 1, "second preview " + t)
+        fault = function() {
+            var row = readScore()[0]
+            curScore.startCmd("Diverge after the commit")
+            bump[t](row)
+            curScore.endCmd()
+        }
+        applyButton.clicked()
+        check(!issue && !showingResult && notice.indexOf("does not match") > 0 && notice.indexOf("Undo") > 0,
+              "divergence is reported " + t)
+        check(preview.changes.length === 1 && applyButton.enabled, "divergence shows current counts " + t)
+        applyButton.clicked()
+        check(showingResult && notice.indexOf("1 changed") === 0 && !preview.changes.length, "verified retry " + t)
+    }
+    console.log("EzSticking passed postcommit")
+}
+
 function testDialog() {
+    if (curScore.scoreName.split(".")[0] === "postcommit") return testPostCommit()
+    if (curScore.scoreName.split(".")[0] === "swapped") {
+        // A mismatched drum map warns and blocks Apply but leaves every
+        // preview usable.
+        check(!mapWarning && applyButton.enabled, "no warning for a matching map")
+        curScore.startCmd("Swap the drum map without a layout")
+        try {
+            var map = curScore.parts[0].instrumentAtTick(0).cloneDrumset()
+            map.setLine(38, 1)
+            curScore.replaceDrumset(curScore.parts[0], fraction(0, 1), map)
+            // The map changed after opening. Apply must check it again.
+            applyButton.clicked()
+            check(!hasApplied && !issue && notice.indexOf("No changes made") === 0 && mapWarning, "recheck before writing")
+            for (var t = 0; t < 3; ++t) {
+                tabs.currentIndex = (t + 1) % 3
+                check(!notice && !issue && mapWarning.indexOf("Customize kit") > 0, "warning on opening " + t)
+                check(mapDetails.length === 1 && mapDetails[0].indexOf("MIDI 38") > 0, "details " + t)
+                check(applyButton.enabled && preview.changes.length > 0, "preview " + t)
+                applyButton.clicked()
+                check(!hasApplied && !issue && notice.indexOf("No changes made") === 0, "map conflict " + t)
+                check(applyButton.enabled && preview.changes.length > 0, "preview survives conflict " + t)
+            }
+
+            var many = []
+            for (var n = 0; n < 40; ++n) many.push("Conflict " + n)
+            mapDetails = many
+            check(detailsButton.visible && !detailsView.visible, "details start collapsed")
+            detailsButton.toggle()
+            check(detailsView.visible && detailsText.text.split("\n").length === 40, "every conflict listed")
+            check(detailsText.implicitHeight > detailsView.Layout.preferredHeight, "details scroll")
+            for (var item = buttons.parent; item; item = item.parent)
+                check(item !== scroller, "Apply stays outside the scroll area")
+            detailsButton.toggle()
+            check(!detailsView.visible, "details collapse")
+        } finally {
+            curScore.endCmd(true)
+        }
+        applyButton.clicked()
+        check(hasApplied && !issue && !mapWarning && showingResult, "apply after restoring the map")
+        console.log("EzSticking passed swapped")
+        return
+    }
     if (curScore.scoreName.split(".")[0] === "bare") {
         check(!issue && !rows.length && !applyButton.enabled, "no stickings")
         tabs.currentIndex = 1
@@ -23,7 +115,8 @@ function testDialog() {
         var radio = modeChoices.itemAt(i)
         radio.clicked()
         check(mode === i && radio.checked, "radio " + i)
-        check(preview.changes.length === [3, 3, 6, 3][i], "preview " + i)
+        check(preview.changes.length === [3, 3, 5, 5][i], "preview " + i)
+        check(preview.skipped === 1 && previewLabel.text.indexOf("Unsupported") < 0, "quiet skips " + i)
         var letters = "", marks = "", sizes = []
         for (var j = 0; j < 4; ++j) {
             var sample = radio.samples.itemAt(j)
@@ -37,7 +130,12 @@ function testDialog() {
               (i === 3 ? sizes[0] > sizes[1] : sizes[0] === sizes[1]), "sizes " + i)
     }
 
-    check(base === 10 && extra === 1, "subtle default increase")
+    check(base === 9 && extra === 1, "subtle default increase")
+    var originalRows = rows
+    rows = rows.concat([{ element: { text: "r", fontSize: 10 }, accent: null, reason: "No matching chord" }])
+    check(preview.skipped === 2 && previewLabel.text.indexOf("2 skipped") >= 0
+          && previewLabel.text.indexOf("No matching chord") < 0 && applyButton.enabled, "quiet missing chord")
+    rows = originalRows
     for (var value of ["", "0", "100", "11.25", "abc"]) {
         baseField.text = value
         check(validation && !applyButton.enabled, "invalid base " + value)
@@ -70,7 +168,7 @@ function testDialog() {
 
     modeChoices.itemAt(3).clicked()
     applyButton.clicked()
-    check(hasApplied && !applyButton.enabled && !issue && !preview.changes.length, "completed")
+    check(hasApplied && showingResult && !applyButton.enabled && !issue && !preview.changes.length, "completed")
     check(modeChoices.itemAt(1).enabled && extraField.enabled, "controls stay enabled")
     modeChoices.itemAt(1).clicked()
     check(!notice && applyButton.enabled && preview.changes.length === 6, "second preview")
@@ -82,7 +180,7 @@ function testDialog() {
     applyButton.clicked()
     check(!issue && !applyButton.enabled && preview.unchanged === 6, "third apply")
     extraField.text = "0.1"
-    check(!notice && applyButton.enabled && preview.changes.length === 3, "fine tuning")
+    check(!notice && applyButton.enabled && preview.changes.length === 4, "fine tuning")
     applyButton.clicked()
     check(!issue && !applyButton.enabled && preview.unchanged === 6, "fourth apply")
     tabs.currentIndex = 1

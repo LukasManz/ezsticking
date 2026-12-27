@@ -1,6 +1,6 @@
 # EzSticking | MuseScore 4 plugin specification
 
-**Status** — Version 0.3.1 · **First test target** — MuseScore Studio 4.7.4 on macOS
+**Status** — Version 0.3.4 · **First test target** — MuseScore Studio 4.7.4 on macOS
 
 A percussion arranger can restyle every supported sticking in the open score in one operation. The plugin keeps the written hands and rhythms intact. Changing a style takes one choice and one click, with one Undo to restore the original score.
 
@@ -10,7 +10,7 @@ The **Stem direction** tab sets all existing stems in the full score to **Stems 
 
 ## Accent position
 
-The **Accent position** tab puts every accent, marcato, staccato and tenuto in the full score above or below the staff, independent of stickings. Include their combined glyphs, on main and grace chords in all staves and voices. Leave other articulations, such as staccatissimo, alone. Accept MuseScore's layout of staccatos and tenutos close to the note, which can fall inside the staff. Set the articulation anchor explicitly and return the direction to automatic, since direction swaps the glyph without moving it. Preserve manual offsets. Preview counts, stale score detection, percussion checks and one undo command per Apply also apply here.
+The **Accent position** tab puts every accent, marcato, staccato and tenuto in the full score above or below the staff, independent of stickings. Include their combined glyphs, on main and grace chords in all staves and voices. Leave other articulations, such as staccatissimo, alone. Accept MuseScore's layout of staccatos and tenutos close to the note, which can fall inside the staff. Set the articulation anchor explicitly and return the direction to automatic, since direction swaps the glyph without moving it. Preserve manual offsets. Skip and count marks that cannot be read. If MuseScore lacks a required articulation symbol, disable this tab, name the symbol and leave the other tabs usable. Preview counts, stale score detection, percussion checks and one undo command per Apply also apply here.
 
 ## Four styles
 
@@ -21,17 +21,17 @@ The same four strokes appear in each example. Strokes 1 and 4 carry accents. The
 | All uppercase | R L R L | Preserve or set base size |
 | All lowercase | r l r l | Preserve or set base size |
 | Uppercase accents | R l r L | Preserve or set base size |
-| Larger accents | **R** L R **L** | 11 pt, 10 pt, 10 pt, 11 pt |
+| Larger accents | **R** L R **L** | 10 pt, 9 pt, 9 pt, 10 pt |
 
-Bold illustrates larger type in this table. The plugin never toggles bold. **Larger accents** uppercases every eligible letter and sets both sizes explicitly. All four modes share a base size. In **Larger accents**, the accent increase is relative to that base. The defaults are 10 pt and +1 pt. Changing the base to 12 pt brings accents to 13 pt. Reapplying the style never compounds the increase.
+Bold illustrates larger type in this table. The plugin never toggles bold. **Larger accents** uppercases every eligible letter and sets both sizes explicitly. All four modes share a base size. In **Larger accents**, the accent increase is relative to that base. Larger accents defaults to 9 pt and +1 pt. Common sizing defaults to 10 pt until the user enters a base size. Changing the base to 12 pt brings accents to 13 pt. Reapplying the style never compounds the increase.
 
 ## User flow
 
 1. Open a score and run **Plugins → EzSticking**. No selection is required.
 2. The dialog shows **Entire score · All staves and voices** even when a passage is selected. Choose one of the four styles. Show a short example with accent marks above the affected strokes.
 3. In the first three modes, enable **Set a common text size** to set all eligible letters to the base size. Otherwise preserve existing sizes. In **Larger accents**, show the base, editable increase and computed total. Accept 1–100 pt in 0.1 pt steps, with at least 0.1 pt of increase and at most 100 pt total. Disable Apply on invalid input.
-4. Before writing, show counts for elements that would change, already match, or would be skipped. Expand skipped counts by reason. Disable Apply when nothing would change. Cancel closes without edits.
-5. **Apply** updates the score in a single undoable operation and reports the actual counts. Read the updated stickings and keep the controls available for another Apply. Each batch has its own undo command. Close leaves applied changes in the score. Leave saving to the user.
+4. Before writing, show counts for elements that would change, already match, or would be skipped. Include routine skips for unsupported text and missing chords in the count only. Show reasons for other skips. Disable Apply when nothing would change. Cancel closes without edits.
+5. **Apply** updates the score in a single undoable operation and reports the actual counts. After committing, read the score again and compare every element with the intended edit before reporting success. If the score differs, say the edit was applied, suggest Undo and show counts for the current score. If it cannot be read, say the same and show no counts. On all three tabs, keep the controls available for another Apply. Each batch has its own undo command. Close leaves applied changes in the score. Leave saving to the user.
 
 If no score is open, prompt the user to open one. If no native stickings exist, show “No stickings found. To add one, select a note and choose Add → Text → Sticking.”
 
@@ -50,8 +50,8 @@ These rules apply to all four styles.
 Only the two accent-based styles need a chord match. The two uniform styles can change an eligible sticking even when its musical anchor is unclear.
 
 1. Match the exact segment and track (staff and voice) of the sticking. Ignore grace-note accents when evaluating the main chord.
-2. Count only the regular accent (>) above or below the chord. Every notehead in a chord shares this decision.
-3. Marcato, tenuto, staccato, combined glyphs, dynamics, velocity and existing letter case never imply an accent. A separate regular accent still counts if another mark is also present.
+2. Both modes count regular accents (>) and standalone marcatos (^). Both accept marks above or below the chord. Every notehead in a chord shares this decision.
+3. Tenuto, staccato, combined glyphs, dynamics, velocity and existing letter case never imply an accent. A separate regular accent still counts if another mark is also present.
 4. Skip rests, missing chords and unreadable articulation data in accent modes. Never borrow an accent from another staff, neighboring beat or unrelated voice.
 
 ## Implementation plan and feasibility checks
@@ -76,11 +76,11 @@ Create a small reference score with the four-stroke pattern above, a second staf
 | Run each style from the original pattern | Case and size match the example table, including the last stroke. |
 | Select only measure 1 in a multi-measure score | Eligible stickings in later measures and on other staves also change. |
 | Put an accent in one of two simultaneous voices | Only the matching voice receives emphasis. An ambiguous sticking is skipped in accent modes. |
-| Compare regular accent, marcato, combined accent-staccato, tenuto and a dynamic | Only the regular accent receives emphasis. Moving a mark below the chord does not change the result. |
+| Compare regular accent, marcato, combined accent-staccato, tenuto and a dynamic | Regular accents and marcatos receive emphasis in both modes. Moving a mark below the chord does not change the result. |
 | Mix native R, staff-text R, lyric L and native RL | Only native R is eligible. RL contributes one skip. Unrelated text contributes no counts. |
 | Apply 11/15 pt twice, then lowercase in the same dialog | Second pass proposes zero changes. Lowercase preserves 11/15 pt unless common sizing is enabled. |
 | Cancel, enter invalid sizes, open a part or run on an empty score | No score edits or undo entries. The dialog explains any blocked operation. |
-| Check percussion before each Apply | If layout would remap a shot or move a note, stop before starting an edit. Check grace notes and instrument changes too. |
+| Check percussion before each Apply | If layout would remap a shot or move a note, stop before starting an edit. Check grace notes and instrument changes too. Also show the conflict as a warning when the dialog opens, without blocking previews. List every conflicting pitch with its count and first measure in expandable, scrollable details, explain how to restore the map and keep Apply and the other controls within reach. Ignore a part only when all its staves are hidden, since MuseScore never lays it out. Block unmapped custom noteheads on any line. If MuseScore does not expose the data for this check, stop and name what is missing. |
 | Apply, undo, redo, save and reopen | Original mixed case and sizes return in one Undo. Redo restores the result, which persists after reopening. Check the linked part for duplicate edits. |
 
 ## Deferred features

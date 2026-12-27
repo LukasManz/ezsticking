@@ -3,9 +3,9 @@ const assert = require("node:assert/strict")
 const fs = require("node:fs")
 const path = require("node:path")
 const vm = require("node:vm")
-const { apply, snapshot } = vm.runInNewContext(
+const { apply, snapshot, verify } = vm.runInNewContext(
     fs.readFileSync(path.join(__dirname, "..", "Batch.js"), "utf8") +
-    "\n({ apply, snapshot })", { Element: { CHORD: 7 } }
+    "\n({ apply, snapshot, verify })", { Direction: { AUTO: 0 }, Element: { CHORD: 7 }, NoteHeadGroup: { HEAD_NORMAL: 0, HEAD_CROSS: 1 } }
 )
 
 function score() {
@@ -88,6 +88,7 @@ function percussionScore(note, grace = false) {
     const chord = { type: 7, notes: [note], graceNotes: [] }
     const main = grace ? { type: 7, notes: [], graceNotes: [chord] } : chord
     host.parts = [{
+        staves: [{ show: true }],
         instruments: [{ drumset: null }, { drumset }],
         startTrack: 4, endTrack: 8,
         instrumentAtTick(tick) {
@@ -95,7 +96,7 @@ function percussionScore(note, grace = false) {
             return { drumset }
         }
     }]
-    host.firstSegment = () => ({ tick: 960, elementAt: track => track === 6 ? main : null })
+    host.firstSegment = () => ({ tick: 960, parent: { no: 2 }, elementAt: track => track === 6 ? main : null })
     return host
 }
 
@@ -115,12 +116,99 @@ for (const [name, props] of [
     })
 }
 
+test("conflicts are grouped by pitch with counts, measure and a fix", () => {
+    const host = percussionScore(null)
+    host.firstSegment().elementAt(6).notes = [5, 5, 5].map(line => ({ pitch: 37, headGroup: 1, line }))
+        .concat({ pitch: 39, headGroup: 0, line: 4 })
+    assert.throws(() => apply(host, [{ element: { text: "l" }, text: "L", size: null }]), error => {
+        assert.match(error.message, /does not match 4 notes/)
+        assert.deepEqual(Array.from(error.details), [
+            "Staff 2, MIDI 37: staff line 5 would become 4 (3×, first in measure 3)",
+            "Staff 2, MIDI 39: missing from the map (1×, first in measure 3)"
+        ])
+        assert.match(error.message, /Customize kit → Load…/)
+        return true
+    })
+    assert.deepEqual(host.commands, [])
+})
+
+test("details list every conflict beyond the first four", () => {
+    const host = percussionScore(null)
+    host.firstSegment().elementAt(6).notes = [40, 41, 42, 43, 44, 45].map(pitch => ({ pitch, headGroup: 0, line: 4 }))
+    assert.throws(() => apply(host, [{ element: { text: "l" }, text: "L", size: null }]), error => {
+        assert.equal(error.details.length, 6)
+        assert.match(error.details[5], /MIDI 45/)
+        return true
+    })
+})
+
+test("hidden parts are never laid out, so they cannot block an edit", () => {
+    const host = percussionScore(Object.freeze({ pitch: 37, headGroup: 0, line: -10000 }))
+    host.parts[0].staves = [{ show: false }]
+    apply(host, [{ element: { text: "l" }, text: "L", size: null }])
+    assert.deepEqual(host.commands, ["start", "commit"])
+})
+
 test("fixed percussion notes can intentionally differ from the map", () => {
     const host = percussionScore(Object.freeze({ pitch: 37, fixed: true, headGroup: 0, line: 0 }))
     const element = { text: "l" }
     apply(host, [{ element, text: "L", size: null }])
     assert.equal(element.text, "L")
     assert.deepEqual(host.commands, ["start", "commit"])
+})
+
+for (const [name, staves] of [
+    ["one shown staff", [{ show: false }, { show: true }]],
+    ["unreadable visibility", [{ show: false }, {}]],
+    ["no staves", []],
+    ["unavailable staves", undefined]
+]) {
+    test(name + " keeps a part protected", () => {
+        const host = percussionScore({ pitch: 37, headGroup: 0, line: 4 })
+        host.parts[0].staves = staves
+        assert.throws(() => apply(host, [{ element: { text: "l" }, text: "L", size: null }]), /drum map/)
+        assert.deepEqual(host.commands, [])
+    })
+}
+
+for (const [name, sabotage, message] of [
+    ["parts", host => { delete host.parts }, /expose parts/],
+    ["instruments", host => { delete host.parts[0].instruments }, /expose instruments/],
+    ["drumset", host => { host.parts[0].instruments = [{}] }, /expose drum maps/],
+    ["tracks", host => { delete host.parts[0].endTrack }, /expose part tracks/],
+    ["current map", host => { host.parts[0].instrumentAtTick = () => ({}) }, /expose drum maps/],
+    ["map lookup", host => { host.parts[0].instrumentAtTick = () => ({ drumset: {} }) }, /expose drum map entries/],
+    ["element type", host => { delete host.firstSegment().elementAt(6).type }, /expose element types/],
+    ["grace notes", host => { delete host.firstSegment().elementAt(6).graceNotes }, /expose grace notes/],
+    ["pitch", host => { delete host.firstSegment().elementAt(6).notes[0].pitch }, /expose note pitches/],
+    ["notehead", host => { delete host.firstSegment().elementAt(6).notes[0].headGroup }, /expose note pitches/]
+]) {
+    test("unavailable " + name + " stops before editing", () => {
+        const host = percussionScore({ pitch: 37, headGroup: 1, line: 4 })
+        sabotage(host)
+        const element = { text: "l" }
+        assert.throws(() => apply(host, [{ element, text: "L", size: null }]), message)
+        assert.equal(element.text, "l")
+        assert.deepEqual(host.commands, [])
+    })
+}
+
+test("unmapped heads on line zero only conflict when custom", () => {
+    const change = () => [{ element: { text: "l" }, text: "L", size: null }]
+    for (const fixed of [true, false, undefined]) {
+        const note = { pitch: 39, fixed, headGroup: 0, line: 0 }
+        assert.equal(apply(percussionScore(note), change()), 1)
+        const host = percussionScore({ ...note, headGroup: 74 })
+        assert.throws(() => apply(host, change()), error => /MIDI 39: missing from the map/.test(error.details[0]))
+        assert.deepEqual(host.commands, [])
+    }
+})
+
+test("fixed notes on unmapped pitches only conflict with custom heads", () => {
+    const change = () => [{ element: { text: "l" }, text: "L", size: null }]
+    const note = { pitch: 39, fixed: true, headGroup: 0, line: -10000 }
+    assert.equal(apply(percussionScore(note), change()), 1)
+    assert.throws(() => apply(percussionScore({ ...note, headGroup: 74 }), change()), /drum map/)
 })
 
 test("shared beam and both stems change in one undo command", () => {
@@ -144,3 +232,32 @@ test("a rejected stem direction rolls back the batch", () => {
     assert.throws(() => apply(host, [{ element, direction: 1 }]), /update a stem/)
     assert.deepEqual(host.commands, ["start", "rollback"])
 })
+
+// Each case holds an edited row and a row the edit must leave alone.
+const sticking = (eid, text, fontSize) => ({ element: { eid, track: 0, text, fontSize }, tick: 0, accent: true, reason: "" })
+const stem = (eid, direction, beamDirection) => ({ element: { eid, track: 0 }, tick: 0, direction, beamDirection })
+const mark = (eid, anchor, glyph) => ({ element: { eid, track: 0 }, tick: 0, anchor, glyph, reason: "" })
+for (const [name, rows, change, good, bad] of [
+    ["sticking case", () => [sticking("a", "l", 10), sticking("b", "R", 10)], { text: "L", size: null },
+        [sticking("a", "L", 10)], [sticking("a", "l", 10), sticking("a", "L", 12), sticking("x", "L", 10)]],
+    ["sticking size", () => [sticking("a", "l", 10), sticking("b", "R", 10)], { text: "L", size: 12.5 },
+        [sticking("a", "L", 12.5), sticking("a", '<font size="12.5"/>L', 12.5)],
+        [sticking("a", "L", 10), sticking("a", '<font size="9"/>L', 12.5), sticking("a", "L", undefined)]],
+    ["stem", () => [stem("a", 1, 1), stem("b", 2, null)], { direction: 2 },
+        [stem("a", 2, 2), stem("a", 2, null)], [stem("a", 1, 2), stem("a", 2, 1)]],
+    ["articulation", () => [mark("a", 0, 1), mark("b", 1, 0)], { anchor: 1 },
+        [mark("a", 1, 0)], [mark("a", 0, 0), mark("a", 1, 1)]]
+]) {
+    test("verify compares every " + name + " row with the intended edit", () => {
+        const before = rows()
+        const old = snapshot(before)
+        const changes = [{ element: before[0].element, ...change }]
+        const check = after => verify(old, before, changes, after)
+        for (const row of good) assert.equal(check([row, rows()[1]]), true)
+        for (const row of bad) assert.equal(check([row, rows()[1]]), false)
+        // An untouched row that changed, a missing row and an extra row.
+        assert.equal(check([good[0], { ...rows()[1], tick: 9 }]), false)
+        assert.equal(check([good[0]]), false)
+        assert.equal(check([good[0], rows()[1], rows()[1]]), false)
+    })
+}

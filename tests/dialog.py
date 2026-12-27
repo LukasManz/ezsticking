@@ -14,9 +14,11 @@ def run(home):
     # handlers, then run assertions immediately after the initial scan.
     qml = (HERE.parent / "EzSticking.qml").read_text()
     qml = qml.replace('pluginType: "dialog"', 'pluginType: "plugin"')
+    qml = qml.replace("        loadScore()", "        loadScore()\n        try { testDialog() } catch (error) { console.error(error) }", 1)
     qml = qml.replace("    onRun: {", (HERE / "dialog.qml.in").read_text() + "\n    onRun: {")
-    qml = qml.replace("        loadScore()", "        loadScore()\n        testDialog()", 1)
     qml = qml.replace("issue = error.message", "console.error(error, error.stack)\n            issue = error.message")
+    assert qml.count("var after = readScore()") == 1
+    qml = qml.replace("var after = readScore()", "var after = testRescan()")
     source = home / "dialog.mscx"
     output = home / "dialog.mscz"
     shutil.copy(HERE / "fixtures/stickings.mscx", source)
@@ -28,10 +30,18 @@ def run(home):
     for duration in tree.findall(".//durationType"):
         duration.text = "eighth" if duration.text == "quarter" else "half"
     tree.write(bare)
+    swapped = home / "swapped.mscx"
+    shutil.copy(HERE / "fixtures/drums.mscx", swapped)
+    postcommit = home / "postcommit.mscx"
+    shutil.copy(HERE / "fixtures/stickings.mscx", postcommit)
     log = launch(home, [
         {"in": str(source), "out": str(output)},
         {"in": str(bare), "out": str(home / "bare.mscz")},
+        {"in": str(swapped), "out": str(home / "swapped.mscz")},
+        {"in": str(postcommit), "out": str(home / "postcommit.mscz")},
     ], qml)
+    assert "EzSticking passed postcommit" in log, [line for line in log.splitlines() if "Error" in line]
+    assert "EzSticking passed swapped" in log, [line for line in log.splitlines() if "Error" in line]
     assert "EzSticking passed bare" in log, [line for line in log.splitlines() if "Error" in line]
     with ZipFile(home / "bare.mscz") as archive:
         bare_score = ET.fromstring(archive.read("bare.mscx"))
@@ -39,7 +49,7 @@ def run(home):
     assert beams and all(b.findtext("StemDirection") == "down" for b in beams)
     assert [c.findtext("StemDirection") for c in bare_score.findall(".//Chord")] == ["down"] * 8
     assert "EzSticking passed dialog" in log, log[:12000]
-    verify(output, UPPER, [11.3, 11.2, 11.2, 11.3, 10, 11.2, 11.3])
+    verify(output, UPPER, [11.3, 11.3, 11.2, 11.3, 10, 11.2, 11.3])
     with ZipFile(output) as archive:
         score = ET.fromstring(archive.read("dialog.mscx"))
     chords = score.findall("./Score/Staff//Chord")

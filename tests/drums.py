@@ -1,5 +1,6 @@
 """Compare percussion score edits to an untouched MuseScore conversion."""
 
+from copy import deepcopy
 from pathlib import Path
 import shutil
 import tempfile
@@ -17,7 +18,25 @@ CASES = {
     "mode3": ("RLRL", [13, 11, 11, 11]),
     "headGroup": ("rLRl", [10] * 4),
     "line": ("rLRl", [10] * 4),
+    "map": ("RLRL", [13, 11, 11, 11]),
+    "hidden": ("RLRL", [13, 11, 11, 11]),
 }
+
+
+def add_hidden_part(path):
+    """Add a hidden copy of the drum part. MuseScore never lays it out."""
+    tree = ET.parse(path)
+    score = tree.getroot().find("Score")
+    part, staff = deepcopy(score.find("Part")), deepcopy(score.find("Staff"))
+    part.find("Staff").set("id", "2")
+    ET.SubElement(part, "show").text = "0"
+    staff.set("id", "2")
+    voice = staff.find("Measure/voice")
+    for sticking in voice.findall("Sticking"):
+        voice.remove(sticking)
+    score.insert(list(score).index(score.find("Part")) + 1, part)
+    score.append(staff)
+    tree.write(path)
 
 
 def read_score(path, expected):
@@ -30,6 +49,9 @@ def read_score(path, expected):
         assert [c.findtext("StemDirection") for c in chords] == ["down"] * 4
         for chord in chords:
             chord.remove(chord.find("StemDirection"))
+    if path.stem == "hidden":
+        for tag in ("Part", "Staff"):
+            score.remove(score.findall(tag)[1])
     labels = score.findall(".//Sticking")
     hands = "".join("".join(label.find("text").itertext()) for label in labels)
     sizes = [float(label.findtext("size", "10")) for label in labels]
@@ -48,6 +70,8 @@ def run(home):
     for name in CASES:
         source = home / (name + ".mscx")
         shutil.copy(HERE / "fixtures/drums.mscx", source)
+        if name == "hidden":
+            add_hidden_part(source)
         jobs.append({"in": str(source), "out": str(home / (name + ".mscz"))})
     log = launch(home, jobs, (HERE / "drums.qml.in").read_text())
     for name, expected in CASES.items():

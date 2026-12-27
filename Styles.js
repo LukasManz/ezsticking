@@ -39,12 +39,18 @@ function plan(rows, mode, baseSize, accentDelta) {
             continue
         }
 
-        var lower = mode === 1 || (mode === 2 && !row.accent)
+        if (mode >= 2 && !row.accent && row.marcato === null) {
+            skip(result, "Cannot identify marcatos")
+            continue
+        }
+
+        var emphasized = row.accent || row.marcato
+        var lower = mode === 1 || (mode === 2 && !emphasized)
         var hand = lower ? match[4].toLowerCase() : match[4].toUpperCase()
         var text = source.replace(/[RLrl](?=\s*$)/, hand)
         var size = null
         if (baseSize !== null) {
-            var target = mode === 3 && row.accent ? accentSize : baseSize
+            var target = mode === 3 && emphasized ? accentSize : baseSize
             if (match[2]) {
                 if (Number(match[2]) !== target)
                     text = text.replace('size="' + match[2] + '"', 'size="' + target + '"')
@@ -77,8 +83,15 @@ function planStems(rows, direction) {
 
 // MuseScore's articulation anchor values: 0 above, 1 below, 2 automatic.
 function planAccents(rows, anchor) {
-    var changes = rows.filter(function(row) {
-        return row.anchor !== anchor || row.glyph !== Direction.AUTO
-    }).map(function(row) { return { element: row.element, anchor: anchor } })
-    return { changes: changes, unchanged: rows.length - changes.length, skipped: 0, reasons: {} }
+    var result = { changes: [], unchanged: 0, skipped: 0, reasons: {} }
+    for (var i = 0; i < rows.length; ++i) {
+        var row = rows[i]
+        if (row.reason)
+            skip(result, row.reason)
+        else if (row.anchor !== anchor || row.glyph !== Direction.AUTO)
+            result.changes.push({ element: row.element, anchor: anchor })
+        else
+            result.unchanged++
+    }
+    return result
 }

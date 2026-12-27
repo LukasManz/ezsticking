@@ -35,12 +35,26 @@ MuseScore {
         }
         curScore.startCmd("Simulate an inconsistent drum map")
         try {
-            note[field] = 1
-            if (note[field] !== 1) throw new Error("Failed to simulate " + field)
+            if (field === "map") {
+                // Reproduce a map swapped without a layout. Layout waits for endCmd.
+                var part = curScore.parts[0]
+                var map = part.instrumentAtTick(0).cloneDrumset()
+                map.setLine(38, 1)
+                map.setName(40, "")
+                curScore.replaceDrumset(part, fraction(0, 1), map)
+            } else {
+                note[field] = 1
+                if (note[field] !== 1) throw new Error("Failed to simulate " + field)
+            }
             try {
                 Batch.apply(probe, plan.changes)
             } catch (error) {
                 blocked = error.message.indexOf("drum map") !== -1
+                var details = (error.details || []).join("\n")
+                if (field === "map" && (
+                        details.indexOf("MIDI 38: staff line 4 would become 1 (2×, first in measure 1)") < 0
+                        || details.indexOf("MIDI 40: missing from the map (1×") < 0))
+                    throw new Error("Unhelpful details: " + details)
             }
             if (!blocked || started) throw new Error("Unsafe " + field + " was not blocked")
         } finally {
@@ -49,18 +63,22 @@ MuseScore {
     }
 
     onRun: {
+        // 74 is the internal custom group in 4.7.4, which the API omits.
+        if (Batch.isCustomHead(NoteHeadGroup.HEAD_CROSS) || !Batch.isCustomHead(74))
+            throw new Error("Custom noteheads not recognized")
         var name = curScore.scoreName.split(".")[0]
         var before = notes()
         if (name === "stems") {
             var stems = Styles.planStems(Scan.stems(curScore), Direction.DOWN)
             Batch.apply(curScore, stems.changes)
         } else if (name !== "control") {
-            var mode = name === "line" || name === "headGroup" ? 3 : Number(name.slice(-1))
+            var mode = ["line", "headGroup", "map", "hidden"].indexOf(name) >= 0 ? 3 : Number(name.slice(-1))
             var plan = Styles.plan(Scan.scan(curScore), mode, 11, 2)
             if (plan.changes.length !== 4) throw new Error("Expected four stickings")
-            if (name === "line" || name === "headGroup")
+            if (name === "line" || name === "headGroup" || name === "map")
                 conflict(name, plan)
-            else
+            // Once the map matches again, the same plan must go through.
+            if (name !== "line" && name !== "headGroup")
                 Batch.apply(curScore, plan.changes)
         }
         if (before !== notes()) throw new Error("Percussion notes changed")

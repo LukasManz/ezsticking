@@ -33,16 +33,8 @@ function apply(score, changes) {
             }
             if (element.text !== change.text) element.text = change.text
             if (change.size !== null) element.fontSize = change.size
-            // Resizing can materialize an inline size tag immediately.
-            var actual = element.text
-            if (change.size !== null)
-                actual = actual.replace(/^<font size="([0-9.]+)"\s*\/>/, function(tag, size) {
-                    return Math.abs(Number(size) - change.size) <= 0.001 ? "" : tag
-                })
-            if (actual !== change.text ||
-                (change.size !== null && (!isFinite(element.fontSize) || Math.abs(element.fontSize - change.size) > 0.001))) {
+            if (!stickingMatches(element, change))
                 throw new Error("MuseScore could not update a sticking.")
-            }
         }
         rollback = false
     } finally {
@@ -51,29 +43,99 @@ function apply(score, changes) {
     return changes.length
 }
 
+function stickingMatches(element, change) {
+    var actual = element.text
+    if (typeof actual !== "string") return false
+    if (change.size === null) return actual === change.text
+    // Resizing can materialize an inline size tag immediately.
+    actual = actual.replace(/^<font size="([0-9.]+)"\s*\/>/, function(tag, size) {
+        return Math.abs(Number(size) - change.size) <= 0.001 ? "" : tag
+    })
+    return actual === change.text && Math.abs(element.fontSize - change.size) <= 0.001
+}
+
+// Compare a fresh scan with the edit, since layout inside endCmd can still
+// alter it. Before is the snapshot taken before writing, rows the scan that
+// produced the changes. Rows without a change must be exactly as they were.
+function verify(before, rows, changes, after) {
+    var old = JSON.parse(before)
+    var now = JSON.parse(snapshot(after))
+    if (now.length !== old.length) return false
+    var next = 0
+    for (var i = 0; i < now.length; ++i) {
+        var change = changes[next]
+        if (!change || change.element !== rows[i].element) {
+            if (JSON.stringify(now[i]) !== JSON.stringify(old[i])) return false
+            continue
+        }
+        ++next
+        var row = after[i]
+        for (var k = 0; k < 3; ++k)
+            if (now[i][k] !== old[i][k]) return false
+        if (change.direction !== undefined) {
+            if (row.direction !== change.direction ||
+                    (row.beamDirection !== null && row.beamDirection !== change.direction)) return false
+        } else if (change.anchor !== undefined) {
+            if (row.anchor !== change.anchor || row.glyph !== Direction.AUTO) return false
+        } else if (!stickingMatches(row.element, change) ||
+                // An inline tag in the text already states the size.
+                (change.size === null && change.text.indexOf("<font") < 0 && now[i][4] !== old[i][4]))
+            return false
+    }
+    return next === changes.length
+}
+
 // Snapshot values, since MuseScore's element wrappers reflect live edits.
 function snapshot(rows) {
     return JSON.stringify(rows.map(function(row) {
         if (row.direction !== undefined)
             return [row.element.eid, row.tick, row.element.track, row.direction, row.beamDirection]
         if (row.anchor !== undefined)
-            return [row.element.eid, row.tick, row.element.track, row.anchor, row.glyph]
+            return [row.element.eid, row.tick, row.element.track, row.anchor, row.glyph, row.reason]
         return [row.element.eid, row.tick, row.element.track, row.element.text,
-                row.element.fontSize, row.accent, row.reason]
+                row.element.fontSize, row.accent, row.marcato, row.reason]
     }))
 }
 
+// Missing API data must block an edit. Treating it as safe would let layout
+// redraw notes that were never checked.
+function need(available, name) {
+    if (!available)
+        throw new Error("This MuseScore version does not expose " + name
+            + ", so EzSticking cannot check that percussion notes stay in place.")
+}
+
+// Layout skips a part only when all its staves are hidden. Unknown means shown.
+function isHidden(part) {
+    var staves = part.staves
+    if (!staves || !staves.length) return false
+    for (var i = 0; i < staves.length; ++i)
+        if (!staves[i] || staves[i].show !== false) return false
+    return true
+}
+
 // During layout MuseScore derives percussion heads and staff lines from the
-// current drum map, even after a text-only change. Detect conflicts BEFORE
-// startCmd: layout itself can run during endCmd, too late for rollback.
+// current drum map, even after a text-only change. MuseScore 4.7 also swaps
+// the map without a layout when a sound is missing, so notes on screen can
+// still follow the old map. Detect conflicts BEFORE startCmd: layout itself
+// can run during endCmd, too late for rollback. The error's details list
+// every conflict, one per entry.
 function checkDrumMaps(score) {
+    need(typeof Element.CHORD === "number", "chords")
     var parts = score.parts
+    need(parts && typeof parts.length === "number", "parts")
     var percussion = []
     for (var i = 0; i < parts.length; ++i) {
         var part = parts[i]
+        if (isHidden(part)) continue
         var instruments = part.instruments
+        need(instruments && instruments.length, "instruments")
         for (var j = 0; j < instruments.length; ++j) {
+            // Pitched instruments report null. Undefined means unreadable.
+            need(instruments[j].drumset !== undefined, "drum maps")
             if (instruments[j].drumset) {
+                need(typeof part.startTrack === "number" && typeof part.endTrack === "number", "part tracks")
+                need(typeof part.instrumentAtTick === "function", "instrument changes")
                 percussion.push(part)
                 break
             }
@@ -81,37 +143,81 @@ function checkDrumMaps(score) {
     }
     if (!percussion.length) return
 
+    var conflicts = {}
     for (var seg = score.firstSegment(); seg; seg = seg.next) {
         for (var p = 0; p < percussion.length; ++p) {
             var current = percussion[p]
             var map = undefined
             for (var track = current.startTrack; track < current.endTrack; ++track) {
                 var chord = seg.elementAt(track)
-                if (!chord || chord.type !== Element.CHORD) continue
-                if (map === undefined)
-                    map = current.instrumentAtTick(seg.tick).drumset
+                if (!chord) continue
+                need(typeof chord.type === "number", "element types")
+                if (chord.type !== Element.CHORD) continue
+                if (map === undefined) {
+                    var instrument = current.instrumentAtTick(seg.tick)
+                    map = instrument ? instrument.drumset : undefined
+                    need(map !== undefined, "drum maps")
+                    need(!map || (typeof map.isValid === "function" && typeof map.line === "function"
+                        && typeof map.noteHead === "function"), "drum map entries")
+                }
                 if (!map) break
-                checkChord(chord, map, track, seg.tick)
+                checkChord(chord, map, track, seg, conflicts)
             }
         }
     }
+
+    var keys = Object.keys(conflicts)
+    if (!keys.length) return
+    var total = 0
+    var lines = []
+    for (var k = 0; k < keys.length; ++k) {
+        var row = conflicts[keys[k]]
+        total += row.count
+        lines.push(keys[k] + " (" + row.count + "×, first in measure " + row.measure + ")")
+    }
+    var error = new Error("The active drum map does not match " + total
+        + (total === 1 ? " note" : " notes") + " in this score, so any edit could move or redraw them.\n"
+        + "To fix this, open the percussion panel, choose Customize kit → Load… and pick the original kit's .drm file. "
+        + "Then run EzSticking again. Do not save over this score before restoring the map.")
+    error.details = lines
+    throw error
 }
 
-function checkChord(chord, map, track, tick) {
+// The plugin API lists every notehead group except the custom one.
+function isCustomHead(group) {
+    need(typeof NoteHeadGroup !== "undefined" && typeof NoteHeadGroup.HEAD_NORMAL === "number", "notehead groups")
+    for (var name in NoteHeadGroup)
+        if (name !== "HEAD_CUSTOM" && NoteHeadGroup[name] === group) return false
+    return true
+}
+
+function checkChord(chord, map, track, segment, conflicts) {
     var grace = chord.graceNotes
+    need(grace && typeof grace.length === "number", "grace notes")
     for (var g = 0; g < grace.length; ++g)
-        checkChord(grace[g], map, track, tick)
+        checkChord(grace[g], map, track, segment, conflicts)
     var notes = chord.notes
+    need(notes && typeof notes.length === "number", "chord notes")
     for (var n = 0; n < notes.length; ++n) {
         var note = notes[n]
         var pitch = note.pitch
-        var unsafe = map.isValid(pitch)
-            ? !note.fixed && (note.headGroup !== map.noteHead(pitch) || note.line !== map.line(pitch))
-            : note.line !== 0
-        if (unsafe) {
-            throw new Error("No changes made. The drum map could change a notehead or staff position on staff "
-                + (Math.floor(track / 4) + 1) + " at tick " + tick + " (MIDI " + pitch
-                + "). Check the percussion mapping before applying.")
+        need(typeof pitch === "number" && typeof note.line === "number"
+            && typeof note.headGroup === "number", "note pitches, staff lines and noteheads")
+        var problem = ""
+        if (!map.isValid(pitch)) {
+            // Layout moves unmapped notes to line 0 unless fixed. Custom head
+            // symbols live in the map, so losing the entry redraws them anywhere.
+            if (isCustomHead(note.headGroup) || (!note.fixed && note.line !== 0))
+                problem = "missing from the map"
+        } else if (!note.fixed) {
+            if (note.line !== map.line(pitch))
+                problem = "staff line " + note.line + " would become " + map.line(pitch)
+            if (note.headGroup !== map.noteHead(pitch))
+                problem += (problem ? ", " : "") + "notehead would change"
         }
+        if (!problem) continue
+        var key = "Staff " + (Math.floor(track / 4) + 1) + ", MIDI " + pitch + ": " + problem
+        if (!conflicts[key]) conflicts[key] = { count: 0, measure: segment.parent.no + 1 }
+        ++conflicts[key].count
     }
 }

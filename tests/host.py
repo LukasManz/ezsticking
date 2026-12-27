@@ -15,15 +15,15 @@ MSCORE = os.getenv("MSCORE", "/Applications/MuseScore 4.app/Contents/MacOS/mscor
 UPPER = ["R", "L", "R", "L", "RL", "L", "R"]
 LOWER = ["r", "l", "r", "l", "RL", "l", "r"]
 UNIFORM = [11, 11, 11, 11, 10, 11, 11]
-LARGE = [15, 11, 11, 15, 10, 11, 15]
+LARGE = [15, 15, 11, 15, 10, 11, 15]
 CASES = {
     "upper": (UPPER, UNIFORM),
     "lower": (LOWER, UNIFORM),
-    "mixed": (["R", "l", "r", "L", "RL", "l", "R"], UNIFORM),
+    "mixed": (["R", "L", "r", "L", "RL", "l", "R"], UNIFORM),
     "rollback": (["r", "L", "R", "l", "RL", "L", "r"], [10] * 7),
     "large": (UPPER, LARGE),
     "preserve": (LOWER, LARGE),
-    "resize": (UPPER, [16.3, 12.1, 12.1, 16.3, 10, 12.1, 16.3]),
+    "resize": (UPPER, [16.3, 16.3, 12.1, 16.3, 10, 12.1, 16.3]),
 }
 
 

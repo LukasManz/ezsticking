@@ -10,12 +10,12 @@ MuseScore {
     id: root
     title: "EzSticking"
     description: "Style percussion stickings, set stem direction or position accents across a score."
-    version: "0.3.1"
+    version: "0.3.4"
     pluginType: "dialog"
     categoryCode: "composing-arranging-tools"
     requiresScore: true
     width: 460
-    height: Math.max(500, content.implicitHeight + 40)
+    height: Math.max(500, Math.min(frame.implicitHeight + 40, Screen.desktopAvailableHeight - 80))
 
     property int tab: 0
     readonly property bool stems: tab === 1
@@ -30,6 +30,8 @@ MuseScore {
     property string snapshot: ""
     property string issue: ""
     property string notice: ""
+    property string mapWarning: ""
+    property var mapDetails: []
     property bool hasApplied: false
     property bool showingResult: false
     onNoticeChanged: if (!notice) showingResult = false
@@ -68,16 +70,29 @@ MuseScore {
         return stems ? Scan.stems(curScore) : accents ? Scan.accents(curScore) : Scan.scan(curScore)
     }
 
+    // Only warns. Batch.apply repeats the check and blocks the edit.
+    function checkMap() {
+        mapWarning = ""
+        mapDetails = []
+        try {
+            Batch.checkDrumMaps(curScore)
+        } catch (error) {
+            mapDetails = error.details || []
+            mapWarning = error.message
+        }
+    }
+
     function refresh(current) {
+        checkMap()
         sourceScore = curScore
         snapshot = Batch.snapshot(current)
         // Bind controls to plain values. The host properties lack change
         // signals, and live wrappers may expire before the next preview.
         rows = current.map(function(row) {
             if (stems) return { direction: row.direction, beamDirection: row.beamDirection }
-            if (accents) return { anchor: row.anchor, glyph: row.glyph }
+            if (accents) return { anchor: row.anchor, glyph: row.glyph, reason: row.reason }
             return { element: { text: row.element.text, fontSize: row.element.fontSize },
-                     accent: row.accent, reason: row.reason }
+                     accent: row.accent, marcato: row.marcato, reason: row.reason }
         })
     }
 
@@ -88,6 +103,7 @@ MuseScore {
     function loadScore() {
         notice = ""
         issue = ""
+        mapWarning = ""
         try {
             refresh(readScore())
         } catch (error) {
@@ -106,13 +122,37 @@ MuseScore {
                 return
             }
             var plan = makePlan(current)
-            var count = Batch.apply(curScore, plan.changes)
+            var count
+            try {
+                count = Batch.apply(curScore, plan.changes)
+            } catch (error) {
+                // Nothing was committed. Keep the preview so Apply can be retried.
+                showingResult = false
+                checkMap()
+                notice = mapWarning ? "No changes made. Resolve the percussion warning above first." : error.message
+                return
+            }
+            // The edit is committed from here on, whatever the checks find.
+            hasApplied = true
+            notice = ""
             // Re-read the actual markup written by MuseScore. A size edit
             // can add inline tags that the next pass needs to preserve.
-            refresh(readScore())
-            hasApplied = true
-            showingResult = true
-            notice = count + " changed   ·   " + plan.unchanged + " unchanged   ·   " + plan.skipped + " skipped"
+            var verified
+            try {
+                var after = readScore()
+                verified = Batch.verify(snapshot, current, plan.changes, after)
+                refresh(after)
+            } catch (error) {
+                rows = []
+                issue = "The edit was applied, but EzSticking could not check the result. "
+                    + "Review the score and use Undo if needed.\n" + error.message
+                return
+            }
+            showingResult = verified
+            notice = verified
+                ? count + " changed   ·   " + plan.unchanged + " unchanged   ·   " + plan.skipped + " skipped"
+                : "The edit was applied, but the score does not match the preview. "
+                    + "Review the score and use Undo if needed. The counts now show the current score."
         } catch (error) {
             issue = error.message
         }
@@ -122,9 +162,8 @@ MuseScore {
         anchors.fill: parent
         padding: 20
         ColumnLayout {
-            id: content
-            width: parent.width
-            height: parent.height
+            id: frame
+            anchors.fill: parent
             spacing: 12
             TabBar {
                 id: tabs
@@ -136,113 +175,165 @@ MuseScore {
                     // Each tab reads different rows. Drop the old ones first.
                     root.rows = []
                     root.tab = currentIndex
-                    if (root.sourceScore) root.loadScore()
+                    // An issue on one tab must not disable the others.
+                    if (root.sourceScore || root.issue) root.loadScore()
                 }
             }
-            Label { text: "Entire score  ·  All staves and voices" }
-            ColumnLayout {
-                visible: root.stems
-                enabled: !root.issue
+            ScrollView {
+                id: scroller
                 Layout.fillWidth: true
-                RadioButton { text: "Stems up"; checked: true }
-                RadioButton { id: down; text: "Stems down" }
-                Label {
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    text: "Includes beamed notes and grace notes, with or without stickings. Automatic stems will be set to the chosen direction."
-                }
-            }
-            ColumnLayout {
-                visible: root.accents
-                enabled: !root.issue
-                Layout.fillWidth: true
-                RadioButton { text: "All above staff"; checked: true }
-                RadioButton { id: below; text: "All below staff" }
-                Label {
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    text: "Includes accents, marcatos, staccatos, tenutos and their combinations, on grace notes too, with or without stickings. MuseScore keeps staccatos and tenutos close to the note, so they can sit inside the staff."
-                }
-            }
-            ColumnLayout {
-                visible: root.tab === 0
-                Layout.fillWidth: true
-                spacing: 4
-                enabled: !root.issue
-                Repeater {
-                    id: modeChoices
-                    model: ["All uppercase", "All lowercase", "Uppercase accents", "Larger accents"]
-                    delegate: RadioButton {
-                        id: choice
-                        readonly property alias samples: samplesRepeater
-                        required property int index
-                        required property string modelData
+                Layout.fillHeight: true
+                contentWidth: availableWidth
+                ScrollBar.vertical.policy: contentHeight > height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+                ColumnLayout {
+                    width: scroller.availableWidth
+                    spacing: 12
+                    Label { text: "Entire score  ·  All staves and voices" }
+                    ColumnLayout {
+                        visible: !!root.mapWarning
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 48
-                        text: modelData
-                        checked: root.mode === index
-                        onClicked: root.mode = index
-                        Row {
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            Repeater {
-                                id: samplesRepeater
-                                model: 4
-                                delegate: Column {
-                                    required property int index
-                                    readonly property bool accent: index === 0 || index === 3
-                                    width: 36
-                                    Label {
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        text: parent.accent ? ">" : " "
-                                        font.bold: true
-                                        font.pixelSize: 12
-                                    }
-                                    Label {
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        text: ["RLRL", "rlrl", "RlrL", "RLRL"][choice.index][index]
-                                        font.pixelSize: choice.index === 3 && parent.accent
-                                            ? (root.validation || !root.base || !root.extra ? 18 : Math.min(28, 16 * (1 + root.extra / root.base))) : 16
-                                        height: 30
-                                        verticalAlignment: Text.AlignVCenter
+                        Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                            text: "Warning: " + root.mapWarning
+                        }
+                        Button {
+                            id: detailsButton
+                            visible: root.mapDetails.length > 0
+                            checkable: true
+                            text: (checked ? "Hide details" : "Show details") + " (" + root.mapDetails.length + ")"
+                        }
+                        ScrollView {
+                            id: detailsView
+                            visible: detailsButton.visible && detailsButton.checked
+                            Layout.fillWidth: true
+                            // Keep its scroll bar clear of the outer one.
+                            Layout.rightMargin: 14
+                            Layout.preferredHeight: 120
+                            ScrollBar.vertical.policy: contentHeight > height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+                            TextArea {
+                                id: detailsText
+                                readOnly: true
+                                selectByMouse: true
+                                wrapMode: TextArea.Wrap
+                                rightPadding: 14
+                                textFormat: TextEdit.PlainText
+                                text: root.mapDetails.join("\n")
+                                Accessible.name: "Drum map conflicts"
+                            }
+                        }
+                    }
+                    ColumnLayout {
+                        visible: root.stems
+                        enabled: !root.issue
+                        Layout.fillWidth: true
+                        RadioButton { text: "Stems up"; checked: true }
+                        RadioButton { id: down; text: "Stems down" }
+                        Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            text: "Includes beamed notes and grace notes, with or without stickings. Automatic stems will be set to the chosen direction."
+                        }
+                    }
+                    ColumnLayout {
+                        visible: root.accents
+                        enabled: !root.issue
+                        Layout.fillWidth: true
+                        RadioButton { text: "All above staff"; checked: true }
+                        RadioButton { id: below; text: "All below staff" }
+                        Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            text: "Includes accents, marcatos, staccatos, tenutos and their combinations, on grace notes too, with or without stickings. MuseScore keeps staccatos and tenutos close to the note, so they can sit inside the staff."
+                        }
+                    }
+                    ColumnLayout {
+                        visible: root.tab === 0
+                        Layout.fillWidth: true
+                        spacing: 4
+                        enabled: !root.issue
+                        Repeater {
+                            id: modeChoices
+                            model: ["All uppercase", "All lowercase", "Uppercase accents", "Larger accents"]
+                            delegate: RadioButton {
+                                id: choice
+                                readonly property alias samples: samplesRepeater
+                                required property int index
+                                required property string modelData
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 48
+                                text: modelData
+                                checked: root.mode === index
+                                onClicked: root.mode = index
+                                Row {
+                                    anchors.right: parent.right
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    Repeater {
+                                        id: samplesRepeater
+                                        model: 4
+                                        delegate: Column {
+                                            required property int index
+                                            readonly property bool accent: index === 0 || index === 3
+                                            width: 36
+                                            Label {
+                                                anchors.horizontalCenter: parent.horizontalCenter
+                                                text: parent.accent ? ">" : " "
+                                                font.bold: true
+                                                font.pixelSize: 12
+                                            }
+                                            Label {
+                                                anchors.horizontalCenter: parent.horizontalCenter
+                                                text: ["RLRL", "rlrl", "RlrL", "RLRL"][choice.index][index]
+                                                font.pixelSize: choice.index === 3 && parent.accent
+                                                    ? (root.validation || !root.base || !root.extra ? 18 : Math.min(28, 16 * (1 + root.extra / root.base))) : 16
+                                                height: 30
+                                                verticalAlignment: Text.AlignVCenter
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
+                        Label {
+                            visible: root.mode >= 2
+                            text: "Regular accents (>) and marcatos (^) count."
+                        }
+                        ToolSeparator { orientation: Qt.Horizontal; Layout.fillWidth: true }
+                        CheckBox {
+                            id: resizeBox
+                            visible: root.mode !== 3
+                            text: "Set a common text size"
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            visible: root.resizeText
+                            Label { text: "Base (pt)" }
+                            TextField {
+                                id: baseField
+                                property var enteredSize: null
+                                text: enteredSize === null ? (root.mode === 3 ? "9" : "10") : enteredSize
+                                onTextEdited: enteredSize = text
+                                Accessible.name: "Base size in points"
+                                Layout.preferredWidth: 70
+                                selectByMouse: true
+                            }
+                            Item { Layout.fillWidth: true }
+                            Label { visible: root.mode === 3; text: "Accent increase (pt)" }
+                            TextField {
+                                id: extraField
+                                visible: root.mode === 3
+                                text: "1"
+                                Accessible.name: "Accent increase in points"
+                                selectByMouse: true
+                                Layout.preferredWidth: 70
+                            }
+                        }
+                        Label {
+                            visible: root.mode === 3 && !root.validation
+                            text: "Accented letters will be " + (root.base + root.extra).toFixed(1) + " pt."
+                        }
                     }
-                }
-                Label { text: "Only a regular accent (>) counts." }
-                ToolSeparator { orientation: Qt.Horizontal; Layout.fillWidth: true }
-                CheckBox {
-                    id: resizeBox
-                    visible: root.mode !== 3
-                    text: "Set a common text size"
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: root.resizeText
-                    Label { text: "Base (pt)" }
-                    TextField {
-                        id: baseField
-                        text: "10"
-                        Accessible.name: "Base size in points"
-                        Layout.preferredWidth: 70
-                        selectByMouse: true
-                    }
-                    Item { Layout.fillWidth: true }
-                    Label { visible: root.mode === 3; text: "Accent increase (pt)" }
-                    TextField {
-                        id: extraField
-                        visible: root.mode === 3
-                        text: "1"
-                        Accessible.name: "Accent increase in points"
-                        selectByMouse: true
-                        Layout.preferredWidth: 70
-                    }
-                }
-                Label {
-                    visible: root.mode === 3 && !root.validation
-                    text: "Accented letters will be " + (root.base + root.extra).toFixed(1) + " pt."
                 }
             }
             Label {
@@ -254,6 +345,7 @@ MuseScore {
                 font.bold: true
             }
             Label {
+                id: previewLabel
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 visible: !!root.preview && !root.showingResult
@@ -261,12 +353,17 @@ MuseScore {
                     var p = root.preview
                     if (!p) return ""
                     var lines = [p.changes.length + " to change   ·   " + p.unchanged + " unchanged   ·   " + p.skipped + " skipped"]
-                    for (var reason in p.reasons) lines.push(p.reasons[reason] + " × " + reason)
+                    for (var reason in p.reasons) {
+                        // Expected exclusions are already in the skipped count.
+                        if (reason === "No matching chord" || reason === "Unsupported sticking text or formatting")
+                            continue
+                        lines.push(p.reasons[reason] + " × " + reason)
+                    }
                     return lines.join("\n")
                 }
             }
-            Item { Layout.fillHeight: true }
             RowLayout {
+                id: buttons
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
                 Button {
