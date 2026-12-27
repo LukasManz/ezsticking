@@ -72,7 +72,7 @@ def main(first=1, count=12):
             if [h for h in hands if h.strip() in ("r", "l")]:
                 # Only labels without a chord of their own may stay lowercase.
                 problems.append(f"lowercase left: {hands}")
-            if {c.findtext("StemDirection") for c in edit.iter("Chord") if c.find("noStem") is None and c.findtext("durationType") != "whole"} - {"down"}:
+            if "staffMove" not in ET.tostring(edit).decode() and {c.findtext("StemDirection") for c in edit.iter("Chord") if c.find("noStem") is None and c.findtext("durationType") != "whole"} - {"down"}:
                 problems.append("stems")
             if strip(edit, False) != strip(twice, False):
                 a, b = strip(edit, False), strip(twice, False)

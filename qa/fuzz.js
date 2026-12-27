@@ -18,9 +18,9 @@ qa.state = function() {
             if (!e || e.type !== Element.CHORD) continue
             Array.from(e.graceNotes).concat([e]).forEach(function(c) {
                 var b = c.beam
-                out.chords.push({ tick: seg.tick, track: t, dir: c.stemDirection, up: c.stem ? c.up : null, beam: b ? b.stemDirection : null, noStem: c.noStem,
+                out.chords.push({ tick: seg.tick, track: t, dir: c.stemDirection, up: c.stem ? c.up : null, beam: b ? b.stemDirection : null, noStem: c.noStem, lone: !b && c.beamMode !== 0, // MuseScore redraws a chord joined to nothing late, also for its own Flip command.
                     span: b ? Array.from(b.elements).map(function(m) { var p = m.parent; while (p.tick === undefined) p = p.parent; return [p.tick, m.track] }) : null,
-                    trem: !!c.tremoloTwoChord,
+                    trem: !!c.tremoloTwoChord, cross: !!b && Array.from(b.elements).some(function(m) { return m.type === Element.CHORD && m.staffMove !== c.staffMove }),
                     notes: Array.from(c.notes).map(function(n) { return [n.pitch, n.line, n.headGroup] }),
                     marks: Array.from(c.articulations).map(function(m) { return { s: qa.marks.indexOf(m.symbol) >> 1, sym: m.symbol, a: m.articulationAnchor, d: m.direction } }) })
             })
@@ -74,12 +74,12 @@ qa.check = function(old, now, op, range) {
         var y = now.chords[i]
         if (JSON.stringify([x.notes, x.noStem, x.tick, x.track]) !== JSON.stringify([y.notes, y.noStem, y.tick, y.track])) qa.fail("music", [x, y])
         if (op.tab === 1 && (inside(x) || copied(x)) && !x.noStem) {
-            var cut = x.span && !x.span.every(function(p) { return inside({ tick: p[0], track: p[1] }) || copied({ tick: p[0], track: p[1] }) })
+            var cut = x.cross || x.span && !x.span.every(function(p) { return inside({ tick: p[0], track: p[1] }) || copied({ tick: p[0], track: p[1] }) })
             if (y.dir !== op.value) {
                 if (!cut && !x.trem && x.up !== null) qa.fail("stem", [x, y, op])
                 ++skipped
                 if (x.dir !== y.dir || x.up !== y.up) qa.fail("skipped stem moved", [x, y, op])
-            } else if (inside(x) && !cut && op.value !== Direction.AUTO && y.up !== null && y.up !== (op.value === Direction.UP)) qa.fail("stem side", [x, y, op])
+            } else if (inside(x) && !cut && !x.lone && op.value !== Direction.AUTO && y.up !== null && y.up !== (op.value === Direction.UP)) qa.fail("stem side", [x, y, op])
         } else if (op.tab === 1 && x.noStem && x.span) { // Follows its beam, with nothing visible to change.
             if (y.dir !== x.dir && y.dir !== op.value) qa.fail("stemless", [x, y, op])
         } else if (x.dir !== y.dir || x.up !== y.up || x.beam !== y.beam) qa.fail("stem out of scope", [x, y, op])

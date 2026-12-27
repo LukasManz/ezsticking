@@ -11,8 +11,8 @@ TEXT = ["R", "L", "r", "l", "R", "L", "r", "l", "RL", "(R)", "", " R", "l ", "<b
 
 
 class Maker:
-    def __init__(self, rng, linked):
-        self.r, self.linked, self.n = rng, linked, 1000
+    def __init__(self, rng, linked, moves=False):
+        self.r, self.linked, self.moves, self.n = rng, linked, moves, 1000
 
     def ident(self, copy):
         """An eid on the first staff, or a link to it on the second."""
@@ -41,7 +41,8 @@ class Maker:
                         for _ in range(r.choice((0, 1, 1, 1, 1, 1, 1, 1, 1, 2))))
         stem = r.choice(("", "", "", "<StemDirection>up</StemDirection>", "<StemDirection>down</StemDirection>", "<noStem>1</noStem>"))
         beam = r.choice(("", "", "", "", "<BeamMode>mid</BeamMode>", "<BeamMode>no</BeamMode>")) if dur in ("eighth", "16th") else ""
-        return stick + grace + f"<Chord>{self.ident(copy)}{beam}<durationType>{dur}</durationType>{stem}{self.artics()}{self.notes(copy)}{extra}</Chord>"
+        move = "<staffMove>1</staffMove>" if self.moves and r.random() < .2 else ""
+        return stick + grace + f"<Chord>{self.ident(copy)}{move}{beam}<durationType>{dur}</durationType>{stem}{self.artics()}{self.notes(copy)}{extra}</Chord>"
 
     def voice(self, copy, first):
         r, left, out = self.r, 16, "<voice>" + ("@SIG" if first else "")
@@ -87,4 +88,9 @@ def make(seed, bars=None):
     for s in range(len(staves) + 1, len(staves) + extra + 1):
         parts += part([s], f"P{s}", "<show>0</show>" if s > 1 and r.random() < .2 else "")
         staves.append(staff(s, Maker(r, False).measures(bars)))
+    if r.random() < .35:  # A piano part with notes moved to the lower staff.
+        s = len(staves) + 1
+        parts += ("<Part>" + "".join(f'<Staff id="{s + i}"><StaffType group="pitched"><name>stdNormal</name></StaffType></Staff>' for i in (0, 1))
+                  + '<trackName>Piano</trackName><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>')
+        staves += [staff(s, Maker(r, False, True).measures(bars)), staff(s + 1, Maker(r, False).measures(bars))]
     return score(parts, staves)
