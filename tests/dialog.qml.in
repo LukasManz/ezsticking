@@ -137,6 +137,8 @@ function testSelection() {
 
 function testDialog() {
     var name = curScore.scoreName.split(".")[0]
+    check(turbo && root.height < 200, "opens on a compact Turbo page " + root.height)
+    tabs.currentIndex = 0
     check(needsRange && !applyButton.enabled && !preview && selectionTimer.running, "safe default")
     if (name === "control") return
     if (name === "selected") return testSelection()

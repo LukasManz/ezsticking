@@ -17,12 +17,12 @@ All positions are in the staff's own time (a local time signature stretches it).
    - *Simple*: everything else. The beat is one d-note, but never shorter than a quarter. The window is half a beat and the slot is a quarter of a beat. So in 4/4 the window is an eighth and the slot a sixteenth. In 2/2 the window is a quarter and the slot an eighth.
 3. **Slots.** Windows are counted from the start of the bar. Within a window, slots alternate R, L, R, L. A note takes the hand of its slot.
    4/4 therefore gives 1 R, e L, & R, a L. 6/8 gives R L R.
-4. **Finer notes.** If a struck chord or a tuplet in this window (and at this level, so not inside a tuplet) starts between slots, halve the slot until everything fits or it is 1/256 of a whole note. This affects that window only. Straight 32nds alternate R L R L.
+4. **Finer notes.** If a struck chord, or a tuplet with at least one struck chord in it, starts in this window (at this level, so not inside a tuplet) but between slots, halve the slot until everything fits or it is 1/256 of a whole note. This affects that window only. Straight 32nds alternate R L R L.
 5. **Tuplets.** A tuplet is its own window, from its start to its end, with one slot per `actualNotes`. Its first slot takes the hand its start has in the surrounding window, then slots alternate. Rule 4 applies inside it. So a triplet that starts on a beat or an "&" is R L R, whichever of its notes are missing. Nested tuplets repeat the rule.
    If `actualNotes` is a power of two (duplets, quadruplets), it is counted like a simple beat instead: the window is half the tuplet and the slot is a quarter of it, or 1/`actualNotes` if that is shorter.
 6. **Short bars.** A bar shorter than its time signature starts at beat 1, except:
    - the first bar of the score is a pickup and *ends* on the bar line. A one-sixteenth pickup is "a", so L.
-   - a short bar that completes the short bar before it to exactly one full bar continues its count. The bar before must itself have started at beat 1.
+   - a short bar that completes the short bar before it to exactly one full bar of the same meter continues its count. The bar before must itself have started at beat 1.
 
 ### Examples
 

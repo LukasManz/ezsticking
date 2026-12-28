@@ -45,7 +45,7 @@ def launch(home, jobs, qml):
     plugins = home / "Documents/MuseScore4/Plugins"
     plugins.mkdir(parents=True)
     (plugins / "host.qml").write_text(qml)
-    for module in ("Scan.js", "Styles.js", "Batch.js", "Turbo.js"):
+    for module in ("Scan.js", "Styles.js", "Batch.js", "Turbo.js", "Natural.js"):
         shutil.copy(HERE.parent / module, plugins)
     batch = home / "jobs.json"
     batch.write_text(json.dumps(jobs))

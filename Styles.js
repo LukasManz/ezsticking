@@ -111,3 +111,18 @@ function planAccents(rows, anchor) {
     }
     return result
 }
+
+// Existing stickings stay unless replace is set.
+function planNatural(rows, replace) {
+    var result = { changes: [], unchanged: 0, skipped: 0, reasons: {} }
+    for (var i = 0; i < rows.length; ++i) {
+        var row = rows[i]
+        if (row.texts.length === 1 && row.texts[0] === row.hand)
+            result.unchanged++
+        else if (row.texts.length && !replace)
+            skip(result, "Already has another sticking")
+        else
+            result.changes.push({ element: row.element, place: row.place, hand: row.hand })
+    }
+    return result
+}

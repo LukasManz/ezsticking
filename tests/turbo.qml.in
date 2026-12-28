@@ -44,7 +44,7 @@ function chords(track) {
 
 function testDialog() {
     tabs.currentIndex = 3
-    check(turbo && !issue && !preview && !applyButton.visible && !undoButton.visible, "tab")
+    check(turbo && !issue && !preview && !buttons.visible, "tab")
     startTurbo()
     check(notice === selectNote, "needs a note")
     check(!press(0, "r", { modifiers: Qt.ControlModifier }) && !press(0, "z", { modifiers: Qt.MetaModifier }), "leaves shortcuts alone")

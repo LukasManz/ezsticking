@@ -50,32 +50,37 @@ function select(score, place) {
     return note
 }
 
-// Set the only sticking at a place, or delete all if text is empty, then select
-// target. All of it is one undo command. Without an edit, MuseScore drops
+// Set the only sticking at a place, or delete all if text is empty. Call it
+// inside an undo command and roll that back if this throws.
+function write(score, api, place, text) {
+    var elements = stickingsAt(place)
+    for (var i = text ? 1 : 0; i < elements.length; ++i) api.removeElement(elements[i])
+    var element = elements[0]
+    if (!text) {
+        // Nothing to write.
+    } else if (!element) {
+        element = api.newElement(Element.STICKING)
+        element.text = text
+        var cursor = score.newCursor()
+        cursor.track = place.track
+        cursor.rewindToTick(place.segment.tick)
+        cursor.add(element)
+    } else if (element.text !== text) {
+        element.text = text
+    }
+    var written = stickingsAt(place)
+    if (text ? written.length !== 1 || written[0].text !== text : written.length)
+        throw new Error("MuseScore could not update the sticking.")
+}
+
+// Write at a place, then select target. All of it is one undo command. Without an edit, MuseScore drops
 // the command, so moving adds nothing to undo. The caller must have checked
 // the drum maps, since layout runs after the edit. Returns the selected note.
 function edit(score, api, place, text, target) {
     score.startCmd("Turbo sticking")
     var rollback = true
     try {
-        var elements = stickingsAt(place)
-        for (var i = text ? 1 : 0; i < elements.length; ++i) api.removeElement(elements[i])
-        var element = elements[0]
-        if (!text) {
-            // Nothing to write.
-        } else if (!element) {
-            element = api.newElement(Element.STICKING)
-            element.text = text
-            var cursor = score.newCursor()
-            cursor.track = place.track
-            cursor.rewindToTick(place.segment.tick)
-            cursor.add(element)
-        } else if (element.text !== text) {
-            element.text = text
-        }
-        var written = stickingsAt(place)
-        if (text ? written.length !== 1 || written[0].text !== text : written.length)
-            throw new Error("MuseScore could not update the sticking.")
+        write(score, api, place, text)
         var note = select(score, target)
         rollback = false
         return note

@@ -1,6 +1,7 @@
 // Keep one undo command for the whole operation. A rejected property write
 // may be silent in QML, so verify the results before committing.
-function apply(score, changes) {
+// Changes with a hand are written by the caller's write function.
+function apply(score, changes, write) {
     if (!changes.length) return 0
     checkDrumMaps(score)
     score.startCmd("EzSticking")
@@ -9,6 +10,10 @@ function apply(score, changes) {
         for (var i = 0; i < changes.length; ++i) {
             var change = changes[i]
             var element = change.element
+            if (change.hand !== undefined) {
+                write(change)
+                continue
+            }
             if (change.direction !== undefined) {
                 // An explicit beam direction overrides its chords. Shared
                 // beams need just one write, even across multiple stems.
@@ -93,6 +98,8 @@ function verify(before, rows, changes, after, links) {
         if (change.direction !== undefined)
             return row.direction === change.direction &&
                 (copy || row.beamDirection === null || row.beamDirection === change.direction)
+        if (change.hand !== undefined)
+            return row.texts.length === 1 && row.texts[0] === change.hand
         if (change.anchor !== undefined)
             return row.anchor === change.anchor && row.glyph === Direction.AUTO
         return stickingMatches(row.element, change) &&
@@ -135,6 +142,8 @@ function verify(before, rows, changes, after, links) {
 // Leave out eid: saving assigns it, which is not an edit.
 function snapshot(rows) {
     return JSON.stringify(rows.map(function(row) {
+        if (row.hand !== undefined)
+            return [row.tick, row.track, row.hand, row.texts]
         if (row.direction !== undefined)
             // Layout can regroup automatic beams, which is not an edit either.
             return [row.tick, row.element.track, row.direction, row.beamDirection || Direction.AUTO]
