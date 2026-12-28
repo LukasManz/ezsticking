@@ -99,7 +99,7 @@ function verify(before, rows, changes, after, links) {
             return row.direction === change.direction &&
                 (copy || row.beamDirection === null || row.beamDirection === change.direction)
         if (change.hand !== undefined)
-            return row.texts.length === 1 && row.texts[0] === change.hand
+            return row.texts.length === 1 && row.texts[0].replace(/<[^>]*>/g, "") === change.hand
         if (change.anchor !== undefined)
             return row.anchor === change.anchor && row.glyph === Direction.AUTO
         return stickingMatches(row.element, change) &&
@@ -143,7 +143,7 @@ function verify(before, rows, changes, after, links) {
 function snapshot(rows) {
     return JSON.stringify(rows.map(function(row) {
         if (row.hand !== undefined)
-            return [row.tick, row.track, row.hand, row.texts]
+            return [row.tick, row.track, row.hand, row.texts, row.percussion, row.uneven]
         if (row.direction !== undefined)
             // Layout can regroup automatic beams, which is not an edit either.
             return [row.tick, row.element.track, row.direction, row.beamDirection || Direction.AUTO]

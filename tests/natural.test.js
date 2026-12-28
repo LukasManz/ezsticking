@@ -25,7 +25,7 @@ function makeScore(bars, { stickings = {}, drumset = {}, local = null } = {}) {
         const walk = (items, tuplet, scale) => items.map(item => {
             if (item.of) {
                 const [actual, normal, unit] = item.of
-                const own = { type: TUPLET, tuplet, actualNotes: actual, globalDuration: { ticks: 1920 * normal / unit * scale } }
+                const own = { type: TUPLET, tuplet, actualNotes: actual, globalDuration: frac(normal * scale, unit) }
                 // MuseScore can wrap one element in several objects.
                 own.is = other => other.id === own.id
                 own.id = own
@@ -35,7 +35,7 @@ function makeScore(bars, { stickings = {}, drumset = {}, local = null } = {}) {
             const [length, kind] = item
             const [n, d] = Array.isArray(length) ? length : [1, length]
             const tied = { x: [false], t: [true], p: [true, false], T: [true, true] }[kind]
-            const segment = { tick: Math.round(at), annotations: [] }
+            const segment = { tick: Math.round(at), fraction: frac(at, 1920), annotations: [] }
             const element = { type: kind === "-" ? REST : CHORD, parent: segment, notes: (tied || []).map(back => ({ tieBack: back ? {} : null })) }
             Object.defineProperty(element, "tuplet", { get: () => tuplet && Object.assign({}, tuplet) })
             segment.elementAt = track => track === 0 ? element : null
@@ -46,10 +46,10 @@ function makeScore(bars, { stickings = {}, drumset = {}, local = null } = {}) {
         walk(notes, null, 1)
         segments.forEach((segment, i) => { segment.nextInMeasure = segments[i + 1] || null })
         measure.firstSegment = segments[0]
-        measure.ticks = { ticks: Math.round(at - tick) }
+        measure.ticks = frac(at - tick, 1920)
         if (measures.length) measures.at(-1).nextMeasure = measure
         measures.push(measure)
-        tick = Math.round(at)
+        tick = at
     }
     const score = { ntracks: 4, firstMeasure: measures[0], staves: [{
         part: { instruments: [{ drumset }], instrumentAtTick: () => ({ drumset }) },
@@ -177,4 +177,39 @@ test("an apply writes through the callback, rolls back on failure and verifies",
     assert.equal(verify(before, rows, changes, after, [0]), true)
     after[1].texts = ["R"]
     assert.equal(verify(before, rows, changes, after, [0]), false)
+})
+test("size, formatting and case do not make a right hand wrong", () => {
+    const bars = [{ sig: [1, 4], notes: beat("xxxx") }]
+    const rows = scan(makeScore(bars, { stickings: { 0: ['<font size="12"/>r'], 1: ["<b>L</b>"], 2: ['<font size="12"/>l'], 3: ["l"] } }))
+    const keep = planNatural(rows, false)
+    assert.equal(JSON.stringify([keep.changes.length, keep.unchanged, keep.skipped]), "[0,3,1]")
+    const { changes } = planNatural(rows, true)
+    assert.equal(JSON.stringify(changes.map(c => c.hand)), '["R"]')
+    const after = scan(makeScore(bars, { stickings: { 0: ['<font size="12"/>r'], 1: ["<b>L</b>"], 2: ['<font size="12"/>R'], 3: ["l"] } }))
+    assert.equal(verify(snapshot(rows), rows, changes, after, [0]), true)
+})
+test("a short bar does not continue in a meter of the same length", () => {
+    const bars = [{ sig: [3, 4], notes: x(4, 3) }, { sig: [3, 4], notes: x(8) }, { sig: [6, 8], notes: x(8, 5) }]
+    assert.equal(hands(bars), "RRR" + "R" + "RLRRL")
+})
+test("linked staves with different stickings are skipped", () => {
+    const score = makeScore([{ sig: [2, 4], notes: x(4, 2) }], { stickings: { 1: ["L"] } })
+    score.ntracks = 8
+    score.staves.push(score.staves[0])
+    for (let s = score.firstMeasure.firstSegment; s; s = s.nextInMeasure) {
+        const chord = s.elementAt(0)
+        s.elementAt = track => track % 4 ? null : chord
+    }
+    const all = scan(score, [0, 0])
+    assert.equal(JSON.stringify(all.map(row => row.uneven)), "[false,false,true,true]")
+    const { changes, reasons } = planNatural(all, true)
+    assert.equal(changes.length, 2)
+    assert.equal(reasons["Linked staves have different stickings"], 2)
+    assert.equal(scan(score, [0, 1]).some(row => row.uneven), false)
+})
+test("a snapshot notices a staff that stops being percussion", () => {
+    const score = makeScore([{ sig: [1, 4], notes: x(4) }])
+    const before = snapshot(scan(score))
+    score.staves[0].part.instruments[0].drumset = null
+    assert.notEqual(snapshot(scan(score)), before)
 })

@@ -131,12 +131,12 @@ function testDialog() {
     startTurbo()
     press(Qt.Key_Left)
     type("R")
-    check(!notice && hands(0).indexOf("RRr.") === 0, "styled sticking " + hands(0) + notice)
+    check(!notice && hands(0).indexOf('<font size="14"/>RRr.') === 0, "styled sticking " + hands(0) + notice)
 
     // Another score became active without the window losing focus.
     turboScore = curScore.staves[0]
     type("L")
-    check(notice === selectNote && hands(0).indexOf("RRr.") === 0, "switched score")
+    check(notice === selectNote && hands(0).indexOf('<font size="14"/>RRr.') === 0, "switched score")
 
     // A map conflict refuses to start.
     selectNote1(stops[0].notes[0])

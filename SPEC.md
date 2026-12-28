@@ -12,7 +12,7 @@ Turbo is the tab shown on opening. Its window is only as large as its controls n
 
 ## Natural sticking
 
-The **Natural** tab writes R or L on every struck note in the chosen range or on all unpitched percussion, from its place in the beat. The rules for beats, tuplets, meters, pickups and short bars are in the [design](docs/designs/natural-sticking.md). Grace notes and tied notes get none. Notes with any sticking keep it unless **Replace existing stickings** is checked, which leaves exactly one plain letter. Preview counts, stale score detection, percussion checks, verification and one undo command per Apply also apply here.
+The **Natural** tab writes R or L on every struck note in the chosen range or on all unpitched percussion, from its place in the beat. The rules for beats, tuplets, meters, pickups and short bars are in the [design](docs/designs/natural-sticking.md). Grace notes and tied notes get none. Notes with any sticking keep it unless **Replace existing stickings** is checked, which leaves exactly one letter and keeps its size. A single letter that already names the right hand counts as unchanged, whatever its case or formatting. Preview counts, stale score detection, percussion checks, verification and one undo command per Apply also apply here.
 
 ## Stem direction
 

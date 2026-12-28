@@ -45,6 +45,26 @@ function testDialog() {
         return
     }
 
+    if (name === "uneven") {
+        curScore.startCmd("Link a staff")
+        curScore.appendLinkedStaff(curScore.staves[0], curScore.parts[0])
+        curScore.endCmd()
+        var texts = JSON.stringify(Natural.scan(curScore).map(function(row) { return row.texts }))
+        entireScore.checked = true
+        replaceBox.checked = true
+        check(preview.skipped === 4 && !preview.changes.length, "skips uneven linked staves " + texts)
+        console.log("EzSticking passed uneven")
+        return
+    }
+
+    if (name === "close" || name === "meters" || name === "local") {
+        entireScore.checked = true
+        applyButton.clicked()
+        check(showingResult && !preview.changes.length && !preview.skipped, "applies to every note")
+        console.log("EzSticking passed " + name)
+        return
+    }
+
     if (name === "dense") {
         entireScore.checked = true
         applyButton.clicked()

@@ -291,3 +291,17 @@ test("move selects and returns the target's note with one undo command and no ed
     assert.equal(seg.annotations.length, 0)
     assert.deepEqual(score.commands, [{ name: "Turbo sticking" }, { rollback: undefined }])
 })
+test("a new letter keeps the size in the text, or a later undo would lose it", () => {
+    const { seg } = readySeg()
+    const existing = { type: STICKING, track: 0, text: '<b><font size="12"/>r</b>' }
+    seg.annotations = [existing]
+    edit(makeScore(), makeApi(), at(seg, 0), "L", at(seg, 0))
+    assert.equal(existing.text, '<font size="12"/>L')
+})
+test("extra stickings are removed from the end, so undo restores their order", () => {
+    const { seg } = readySeg()
+    const all = seg.annotations = ["a", "b", "c"].map(text => ({ type: STICKING, track: 0, text }))
+    const api = makeApi({ removeFrom: element => { seg.annotations = seg.annotations.filter(a => a !== element) } })
+    edit(makeScore(), api, at(seg, 0), "R", at(seg, 0))
+    assert.deepEqual(api.removed.map(element => all.indexOf(element)), [2, 1])
+})

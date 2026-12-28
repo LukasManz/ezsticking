@@ -347,3 +347,13 @@ test("a scope tells when linked staves outside it change too", () => {
     host.staves[3].show = false
     assert.equal(selectionScope(host).linked, true)
 })
+
+test("a range edge between two segments at the same rounded tick stays exact", () => {
+    const { selectionScope, inScope } = load(ids())
+    const host = selected(2, 4)
+    host.selection.startSegment.fraction = { numerator: 481, denominator: 960 }
+    const scope = selectionScope(host)
+    assert.equal(scope.startTick, 962)
+    assert.equal(inScope({ tick: 961.7, track: 4 }, scope), false)
+    assert.equal(inScope({ tick: 962, track: 4 }, scope), true)
+})

@@ -242,29 +242,29 @@ CASES = {
         """),
     # One undo command, and every replaced sticking comes back.
     "naturalundo": (
-        sticking("<b>l</b>") + chord() + sticking("R") + sticking("x") + chord() + chord() + chord() + REST, """
+        sticking("<b>l</b>") + chord() + sticking("R") + sticking("x") + sticking("l") + chord() + chord() + chord() + REST, """
         function letters() {
             return chords().map(function(c) {
-                return Turbo.stickingsAt({ segment: c.parent, track: 0 }).map(function(s) { return s.text }).sort().join("+")
+                return Turbo.stickingsAt({ segment: c.parent, track: 0 }).map(function(s) { return s.text }).join("+")
             }).join(" ")
         }
         var start = letters()
         tabs.currentIndex = 4
         entireScore.checked = true
         applyButton.clicked()
-        check(showingResult && letters() === "<b>l</b> R+x R R", "kept " + letters())
+        check(showingResult && letters() === "<b>l</b> R+x+l R R", "kept " + letters())
         replaceBox.checked = true
         applyButton.clicked()
         check(showingResult && letters() === "R R R R", "replaced " + letters())
         undo()
-        check(letters() === "<b>l</b> R+x R R", "undo " + letters())
+        check(letters() === "<b>l</b> R+x+l R R", "undo " + letters())
         redo()
         check(letters() === "R R R R", "redo " + letters())
         tabs.currentIndex = 0
         modeChoices.itemAt(1).clicked()
         applyButton.clicked()
         check(showingResult && letters() === "r r r r", "styled afterwards " + letters())
-        for (var expected of ["R R R R", "<b>l</b> R+x R R", start]) {
+        for (var expected of ["R R R R", "<b>l</b> R+x+l R R", start]) {
             undoButton.clicked()
             check(notice === "Last Apply undone." && letters() === expected, "dialog undo " + letters() + notice)
         }

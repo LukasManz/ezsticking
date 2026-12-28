@@ -54,7 +54,8 @@ function select(score, place) {
 // inside an undo command and roll that back if this throws.
 function write(score, api, place, text) {
     var elements = stickingsAt(place)
-    for (var i = text ? 1 : 0; i < elements.length; ++i) api.removeElement(elements[i])
+    // Undo adds them back in reverse, so start at the end to keep their order.
+    for (var i = elements.length - 1; i >= (text ? 1 : 0); --i) api.removeElement(elements[i])
     var element = elements[0]
     if (!text) {
         // Nothing to write.
@@ -64,9 +65,17 @@ function write(score, api, place, text) {
         var cursor = score.newCursor()
         cursor.track = place.track
         cursor.rewindToTick(place.segment.tick)
+        // Another voice's tuplet can round to the same tick. Start earlier then.
+        if (cursor.segment && !cursor.segment.is(place.segment)) {
+            cursor.rewindToTick(Math.max(0, place.segment.tick - 2))
+            while (cursor.segment && !cursor.segment.is(place.segment) && cursor.tick <= place.segment.tick) cursor.next()
+        }
         cursor.add(element)
-    } else if (element.text !== text) {
-        element.text = text
+    } else {
+        // MuseScore forgets a size on undo unless the text states it.
+        var size = /<font size="[^"]*"\s*\/>/.exec(element.text)
+        if (size) text = size[0] + text
+        if (element.text !== text) element.text = text
     }
     var written = stickingsAt(place)
     if (text ? written.length !== 1 || written[0].text !== text : written.length)

@@ -45,7 +45,7 @@ MuseScore {
         var host = Window.window
         if (!host) return
         var top = host.y + lifted
-        lifted = Math.max(0, top + height - Screen.virtualY - Math.min(Screen.height, Screen.desktopAvailableHeight))
+        lifted = overhang(top, Screen)
         host.y = top - lifted
     }
     readonly property int anchor: autoAnchor.checked ? 2 : below.checked ? 1 : 0
@@ -103,7 +103,7 @@ MuseScore {
         if (!curScore) throw new Error("Open a score to use EzSticking.")
         if (Scan.isPart(curScore)) throw new Error("Open the full score to use EzSticking.")
         if (turbo) return []
-        if (natural) return Natural.scan(curScore)
+        if (natural) return Natural.scan(curScore, Scan.linkGroups(curScore))
         return stems ? Scan.stems(curScore, readScope()) : accents ? Scan.accents(curScore) : Scan.scan(curScore)
     }
 
@@ -149,7 +149,7 @@ MuseScore {
         rows = targets(current).map(function(row) {
             if (stems) return { beamSpan: row.beamSpan, tremoloSpan: row.tremoloSpan, track: row.track, tick: row.tick,
                                 direction: row.direction, beamDirection: row.beamDirection, crossStaff: row.crossStaff }
-            if (natural) return { hand: row.hand, texts: row.texts }
+            if (natural) return { hand: row.hand, texts: row.texts, uneven: row.uneven }
             if (accents) return { anchor: row.anchor, glyph: row.glyph, reason: row.reason }
             return { element: { text: row.element.text, fontSize: row.element.fontSize },
                      accent: row.accent, marcato: row.marcato, reason: row.reason }
@@ -166,11 +166,26 @@ MuseScore {
     function dock() {
         try {
             var view = findItem(ui.rootItem, "MainNotationView")
-            Window.window.x = ui.rootItem.mapToGlobal(0, 0).x
-            Window.window.y = view.mapToGlobal(0, 0).y + 40
+            var corner = ui.rootItem.mapToGlobal(0, 0)
+            var middle = ui.rootItem.mapToGlobal(ui.rootItem.width / 2, ui.rootItem.height / 2)
+            var screen = Array.from(Qt.application.screens).find(function(s) {
+                return middle.x >= s.virtualX && middle.x < s.virtualX + s.width && middle.y >= s.virtualY && middle.y < s.virtualY + s.height
+            }) || Screen
+            var top = view.mapToGlobal(0, 0).y + 40
+            // Leave room for the wider pages.
+            Window.window.x = Math.max(screen.virtualX, Math.min(corner.x, screen.virtualX + screen.width - 500))
+            lifted = overhang(top, screen)
+            Window.window.y = top - lifted
         } catch (error) {
             console.log("EzSticking could not move its window:", error)
         }
+    }
+
+    // How far a window with this top must move up to fit the screen. Its title
+    // bar must stay below the menu bar.
+    function overhang(top, screen) {
+        var bottom = screen.virtualY + Math.min(screen.height, screen.desktopAvailableHeight)
+        return Math.max(0, Math.min(top + height - bottom, top - screen.virtualY - 60))
     }
 
     function findItem(item, name) {
@@ -340,15 +355,19 @@ MuseScore {
         onTriggered: root.followSelection()
     }
 
+    function placeKey(place) {
+        return place ? [curScore.scoreName, Scan.exactTick(place.segment), place.track].join() : ""
+    }
+
     // Start typing when a different note is selected in the score.
     function followSelection() {
         var place = curScore && Turbo.position(curScore)
-        var seen = place ? [curScore.scoreName, place.segment.tick, place.track].join() : ""
+        var seen = placeKey(place)
         if (seen === seenPlace) return
         seenPlace = seen
         if (!place || typing || isNoteInput(place)) return
         // Do not take the keyboard just to repeat a warning.
-        if (issue || mapWarning) {
+        if (issue || mapWarning || !sourceScore || !curScore.is(sourceScore)) {
             mapScore = null
             loadScore()
             if (issue || mapWarning) return
@@ -376,6 +395,8 @@ MuseScore {
     function stopTurbo(message) {
         startButton.forceActiveFocus()
         notice = message
+        // The last letter may have moved the selection since the last poll.
+        seenPlace = placeKey(curScore && Turbo.position(curScore))
     }
 
     // Runs whenever the pad gains focus, so also on returning from the score,
@@ -629,7 +650,7 @@ MuseScore {
                         Label {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            text: "Tied notes and grace notes get no sticking. Entire score covers unpitched percussion only."
+                            text: "Tied notes and grace notes get no sticking."
                         }
                     }
                     ColumnLayout {

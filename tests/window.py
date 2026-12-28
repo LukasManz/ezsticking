@@ -202,6 +202,9 @@ end timeout'''], capture_output=True, text=True, check=True, timeout=15).stdout.
         return tuple(map(int, self.ui(f'set w to first window whose name contains "{name}"\nset p to position of w\nset s to size of w\n'
                                       'return (item 1 of p as text) & "," & (item 2 of p) & "," & (item 1 of s) & "," & (item 2 of s)').split(",")))
 
+    def place(self, name, x, y, width, height):
+        self.ui(f'set w to first window whose name contains "{name}"\nset position of w to {{{x}, {y}}}\nset size of w to {{{width}, {height}}}')
+
     def focused(self):
         """Name of the window that gets the keyboard."""
         return self.ui('return name of (value of attribute "AXFocusedWindow")')

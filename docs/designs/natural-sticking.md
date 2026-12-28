@@ -38,7 +38,7 @@ All positions are in the staff's own time (a local time signature stretches it).
 ### Choices in the page
 
 - Scope is shared with the formatting pages. **Entire score** covers unpitched percussion only, since hands on a flute part are never wanted. A selection covers any selected staff, so marimba works.
-- **Replace existing stickings** is off by default. Off: notes that have any sticking are left alone. On: the note ends with exactly one plain sticking. Notes already reading exactly that are unchanged.
+- **Replace existing stickings** is off by default. Off: notes that have any sticking are left alone. On: the note ends with exactly one sticking. Its size stays, other formatting goes. A single sticking that already names the right hand is unchanged in both cases, whatever its case, size or formatting, so Natural can run again after Style.
 - Letters are uppercase R and L. The Sticking style page changes case and size afterwards.
 - One Apply is one undo command. Preview, stale checks, drum map checks, verification and the dialog's Undo work as on the other pages.
 

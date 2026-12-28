@@ -16,7 +16,7 @@ QML = '''import QtQuick
 import MuseScore 3.0
 import "Natural.js" as Natural
 MuseScore { title: "natural"; onRun: {
-    var rows = Natural.scan(curScore).map(function(r) { return [r.tick, r.track, r.hand] })
+    var rows = Natural.scan(curScore).map(function(r) { return [r.place.segment.tick, r.track, r.hand] })
     console.log("NATURAL " + curScore.scoreName.split(".")[0] + " " + JSON.stringify(rows))
 } }'''
 

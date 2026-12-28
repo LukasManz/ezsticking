@@ -38,6 +38,30 @@ def dense(count):
 DENSE = score(part([1], "One") + part([2], "Two"), [staff(1, [dense(17)]), staff(2, [dense(19)])])
 
 
+def meter(n, d, stretch=""):
+    return f"<TimeSig><sigN>{n}</sigN><sigD>{d}</sigD>{stretch}</TimeSig>"
+
+
+TRIPLETS = TRIPLET + notes(3, "eighth") + "<endTuplet/>"
+# In one staff, a triplet note rounds to the tick next to a septuplet note.
+CLOSE = score(part([1], "Drums"), [staff(1, [
+    f"<voice>@SIG{notes(3, '64th')}<Tuplet><normalNotes>4</normalNotes><actualNotes>7</actualNotes><baseNote>32nd</baseNote></Tuplet>"
+    f"{notes(7, '32nd')}<endTuplet/>{notes(5, '64th')}{REST.format('quarter')}{REST.format('half')}</voice>"
+    f"<voice>{TRIPLETS}{REST.format('quarter')}{REST.format('half')}</voice>"])])
+# A short bar after a complete one, then a short bar in another meter of the same length.
+METERS = score(part([1], "Drums"), [staff(1, [
+    f"<voice>{meter(3, 4)}{notes(3, 'quarter')}</voice>", (' len="1/8"', f"<voice>{notes(1, 'eighth')}</voice>"),
+    (' len="5/8"', f"<voice>{meter(6, 8)}{notes(5, 'eighth')}</voice>")])])
+# Rounding errors must not add up over a local 7/4 bar.
+LOCAL = score(part([1], "Global") + part([2], "Local"), [
+    staff(1, [f"<voice>{meter(3, 4)}{notes(3, 'quarter')}</voice>"]),
+    staff(2, [f"<voice>{meter(7, 4, '<stretchN>7</stretchN><stretchD>3</stretchD>')}{TRIPLETS * 7}</voice>"])])
+# Linking a staff leaves out the first of two stickings.
+UNEVEN = score(part([1], "Drums"), [staff(1, ["<voice>@SIG" + ("<Sticking><text>L</text></Sticking>" + note(0, text="R")) * 2
+                                              + REST.format("half") + "</voice>"])])
+SCORES = {"dense": DENSE, "close": CLOSE, "meters": METERS, "local": LOCAL, "uneven": UNEVEN}
+
+
 def run(home):
     qml = (HERE.parent / "EzSticking.qml").read_text()
     qml = qml.replace('pluginType: "dialog"', 'pluginType: "plugin"')
@@ -46,9 +70,9 @@ def run(home):
     qml = qml.replace(start, (HERE / "natural.qml.in").read_text().replace("EXPECTED", str(EXPECTED)) + "\n" + start + """
         if (curScore.scoreName.split(".")[0] !== "control")
             try { testDialog() } catch (error) { console.error(error) }""")
-    names = ("control", "natural", "linked", "dense")
+    names = ("control", "natural", "linked", *SCORES)
     for name in names:
-        (home / (name + ".mscx")).write_text(DENSE if name == "dense" else SCORE)
+        (home / (name + ".mscx")).write_text(SCORES.get(name, SCORE))
     log = launch(home, [{"in": str(home / (name + ".mscx")), "out": str(home / (name + ".mscz"))} for name in names], qml)
     for name in names[1:]:
         assert "EzSticking passed " + name in log, [line for line in log.splitlines() if "rror" in line]
@@ -61,6 +85,9 @@ def run(home):
     assert [hands([linked.findall("Staff")[i].find("Measure/voice")]) for i in range(2)] == [EXPECTED[0]] * 2
     close = read_score(home / "dense.mscz")
     assert [hands(s.findall("Measure/voice")) for s in close.findall("Staff")] == [("RL" * 10)[:17], ("RL" * 10)[:19]]
+    for name, expected in (("meters", ["RRR" + "R" + "RLRRL"]), ("local", ["RRR", "RLR" * 7])):
+        got = [hands(s.findall("Measure/voice")) for s in read_score(home / (name + ".mscz")).findall("Staff")]
+        assert got == expected, (name, got)
     print("natural OK")
 
 

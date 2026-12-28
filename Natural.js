@@ -1,8 +1,8 @@
 // Natural sticking: the hand follows a note's place in the beat, so rests and
 // missing notes never shift it. Never edits the score. The rules are in
-// docs/designs/natural-sticking.md. Positions are in ticks, 480 per quarter.
+// docs/designs/natural-sticking.md. Positions are in exact ticks, 480 per quarter.
 
-// Ticks are rounded inside tuplets. Allow for that when comparing.
+// Allow for rounding when comparing.
 var SLACK = 1.5
 var SMALLEST = 7.5
 
@@ -20,6 +20,15 @@ function group(start, length, notes, parent) {
     var simple = (notes & (notes - 1)) === 0
     return { start: start, window: simple ? length / 2 : length, slot: length / (simple ? Math.max(notes, 4) : notes),
              parent: parent, onsets: [] }
+}
+
+// MuseScore rounds its ticks. Fractions stay exact.
+function ticks(fraction) {
+    return 1920 * fraction.numerator / fraction.denominator
+}
+
+function segmentTick(segment) {
+    return segment.fraction ? ticks(segment.fraction) : segment.tick
 }
 
 // 0 for the right hand, 1 for the left.
@@ -49,17 +58,18 @@ function tupletTick(tuplet) {
     var elements = tuplet.elements
     for (var i = 0; i < elements.length; ++i) {
         var element = elements[i]
-        first = Math.min(first, element.type === Element.TUPLET ? tupletTick(element) : element.parent.tick)
+        first = Math.min(first, element.type === Element.TUPLET ? tupletTick(element) : segmentTick(element.parent))
     }
     return first
 }
 
 // How far into its time signature a short bar starts. A pickup ends on the
 // bar line, and the second half of a split bar goes on counting.
-function shift(length, full, previous) {
+function shift(length, sig, previous) {
+    var full = ticks(sig)
     if (length >= full - SLACK) return 0
     if (!previous) return full - length
-    return previous.full === full && previous.shift === 0
+    return previous.sig.numerator === sig.numerator && previous.sig.denominator === sig.denominator && previous.shift === 0
         && Math.abs(previous.length + length - full) <= SLACK ? previous.length : 0
 }
 
@@ -74,8 +84,9 @@ function stickingTexts(segment) {
     return texts
 }
 
-// One row per struck main chord, in score order.
-function scan(score) {
+// One row per struck main chord, in score order. Links holds one group number
+// per staff.
+function scan(score, links) {
     if (typeof Element.STICKING !== "number" || typeof Element.TUPLET !== "number")
         throw new Error("This MuseScore version does not expose what natural sticking needs.")
     var staves = score.staves
@@ -88,7 +99,7 @@ function scan(score) {
     var rows = []
     var before = []
     for (var measure = score.firstMeasure; measure; measure = measure.nextMeasure) {
-        var start = measure.firstSegment.tick
+        var start = segmentTick(measure.firstSegment)
         var tick = measure.tick
         var bars = []
         var tracks = {}
@@ -97,23 +108,30 @@ function scan(score) {
             var sig = signature ? signature.timesig : measure.timesigNominal
             var stretch = staves[s].timeStretch(tick)
             stretch = stretch ? stretch.numerator / stretch.denominator : 1
-            var length = measure.ticks.ticks * stretch
-            var full = 1920 * sig.numerator / sig.denominator
-            var moved = shift(length, full, before[s])
-            before[s] = { length: length, full: full, shift: moved }
+            var length = ticks(measure.ticks) * stretch
+            var moved = shift(length, sig, before[s])
+            before[s] = { length: length, sig: sig, shift: moved }
             bars.push({ sig: sig, stretch: stretch, start: -moved })
         }
         for (var segment = measure.firstSegment; segment; segment = segment.nextInMeasure) {
             var texts = null
+            var copies = {}
             for (var track = 0; track < score.ntracks; ++track) {
                 var chord = segment.elementAt(track)
                 if (!chord || chord.type !== Element.CHORD || !isStruck(chord)) continue
                 if (!texts) texts = stickingTexts(segment)
                 var staff = Math.floor(track / 4)
-                var row = { element: chord, place: { segment: segment, track: track }, tick: segment.tick, track: track, hand: "",
+                var row = { element: chord, place: { segment: segment, track: track }, tick: segmentTick(segment), track: track, hand: "", uneven: false,
                             texts: texts[track] || [], percussion: drums[staff] === undefined
                                 ? !!staves[staff].part.instrumentAtTick(segment.tick).drumset : drums[staff] }
                 rows.push(row)
+                if (links) {
+                    // Linked copies normally have the same stickings.
+                    var copy = links[staff] + "," + track % 4
+                    var group = copies[copy] = (copies[copy] || []).concat([row])
+                    if (row.texts.length !== group[0].texts.length) group[0].uneven = true
+                    if (group[0].uneven) group.forEach(function(other) { other.uneven = true })
+                }
                 if (!tracks[track]) tracks[track] = { bar: bars[staff], root: bar(bars[staff].sig, bars[staff].start), tuplets: [], notes: [] }
                 addNote(tracks[track], row, start)
             }
@@ -136,7 +154,7 @@ function addNote(voice, row, start) {
         var parent = contextOf(tuplet)
         var at = local(tupletTick(tuplet))
         parent.onsets.push(at)
-        var context = group(at, tuplet.globalDuration.ticks, tuplet.actualNotes, parent)
+        var context = group(at, ticks(tuplet.globalDuration), tuplet.actualNotes, parent)
         voice.tuplets.push({ tuplet: tuplet, context: context })
         return context
     }

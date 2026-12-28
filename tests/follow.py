@@ -64,6 +64,13 @@ def main():
             g.key(53)
             time.sleep(0.5)
             check(not g.js(STATE)["typing"], "Esc stops and nothing restarts by itself")
+            pick(BAR + 8 * 120)
+            state = g.js("""
+                function press(key, text) { typeKey({ key: key, text: text, modifiers: 0, matches: function() { return false } }) }
+                press(Qt.Key_R, "R"); press(Qt.Key_Escape, "")
+                followSelection()
+                return typing""")
+            check(state is False, "Esc right after a letter stops too")
             g.raise_("follow")
             time.sleep(0.5)
             check(g.focused() != "EzSticking", "returning to the score keeps the keyboard there")
@@ -106,6 +113,16 @@ def main():
             check(not state["typing"] and g.focused() != "EzSticking", "switched off, a click only selects", state)
             g.key(125)  # Down moves the note, so the score did get the key.
             check(g.js(STATE)["letters"] == before, "switched off, keys stay in the score")
+            # Keep every page on the screen, also with MuseScore low on it.
+            g.place("follow", 300, 520, 1000, 370)
+            g.js("dock()")
+            screen = g.js("return [Screen.width, Screen.height]")
+            for page in (3, 4, 3):
+                g.js(f"tabs.currentIndex = {page}")
+                time.sleep(0.5)
+                x, y, width, height = g.bounds("EzSticking")
+                check(x >= 0 and y >= 25 and x + width <= screen[0] and y + height <= screen[1],
+                      f"page {page} fits on the screen", (x, y, width, height))
             time.sleep(1)  # Settings are written after half a second.
 
         with Gui(score, page=None, patch=patch(settings)) as g:

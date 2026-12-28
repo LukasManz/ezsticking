@@ -104,6 +104,25 @@ qa.check = function(old, now, op, range) {
         })
     })
 }
+// Natural sticking adds and removes stickings, so compare them per place. The
+// hands themselves are checked by natural_fuzz.py.
+qa.bare = function(s) { return s.text.replace(/<[^>]*>/g, "").trim() }
+qa.checkNatural = function(old, now, op, range, rows) {
+    var groups = qa.groups(), staves = curScore.staves, want = {}
+    old.sticks.forEach(function(s) { var k = s.tick + "," + s.track; (want[k] = want[k] || []).push(qa.bare(s)) })
+    rows.forEach(function(r) {
+        var staff = r.track >> 2
+        if (range ? !(r.tick >= range[0] && r.tick < range[1] && staff >= range[2] && staff < range[3] && staves[staff].show && staves[staff].part.show) : !r.percussion) return
+        if (r.texts.length && !op.replace || r.texts.length === 1 && r.texts[0].replace(/<[^>]*>/g, "").trim().toUpperCase() === r.hand) return
+        groups.forEach(function(g, i) { if (g === groups[staff]) want[r.tick + "," + (i * 4 + r.track % 4)] = [r.hand] })
+    })
+    var got = {}
+    now.sticks.forEach(function(s) { var k = s.tick + "," + s.track; (got[k] = got[k] || []).push(qa.bare(s)) })
+    Object.keys(Object.assign({}, want, got)).forEach(function(k) {
+        if (JSON.stringify((want[k] || []).sort()) !== JSON.stringify((got[k] || []).sort())) qa.fail("natural", [k, want[k], got[k], op])
+    })
+    qa.same({ chords: old.chords, sticks: [] }, { chords: now.chords, sticks: [] }, "natural music")
+}
 qa.select = function() {
     var ticks = [], last = curScore.lastSegment.tick
     for (var s = curScore.firstSegment(); s; s = s.next) if (s.segmentType === Segment.ChordRest && ticks[ticks.length - 1] !== s.tick) ticks.push(s.tick)
@@ -123,7 +142,7 @@ qa.run = function(seed, steps) {
     for (var n = 0; n < steps && Date.now() < until; ++n) {
         var kind = qa.rnd()
         if (kind < .55) {
-            var op = { tab: Math.floor(qa.rnd() * 3), size: null }
+            var op = { tab: qa.pick([0, 1, 2, 4]), size: null }
             tabs.currentIndex = op.tab
             op.entire = qa.rnd() < .3
             if (op.entire) entireScore.checked = true; else selectionOnly.checked = true
@@ -135,7 +154,8 @@ qa.run = function(seed, steps) {
                 op.extra = qa.pick([.1, .5, 1, 4]); extraField.text = String(op.extra)
                 baseField.text = String(op.base = qa.pick([1, 8.5, 9, 10, 12, 33.3]))
                 op.size = op.mode === 3 || resizeBox.checked ? op.base : null
-            } else {
+            } else if (op.tab === 4) replaceBox.checked = op.replace = qa.rnd() < .5
+            else {
                 op.v = Math.floor(qa.rnd() * 3)
                 if (op.tab === 1) { op.value = qa.names.dirs[op.v]; [root.stemUp, down, autoStems][op.v].checked = true }
                 else { op.value = op.v; [root.markAbove, below, autoAnchor][op.v].checked = true }
@@ -146,13 +166,15 @@ qa.run = function(seed, steps) {
             if (issue) qa.fail("issue " + issue, op)
             if (!preview || !preview.changes.length) continue
             var before = qa.state()
+            var rows = op.tab === 4 ? Natural.scan(curScore).map(function(r) { return { tick: r.place.segment.tick, track: r.track, hand: r.hand, texts: r.texts, percussion: r.percussion } }) : null
             applyButton.clicked()
             var after = qa.state()
             // A pitched beam joined to nothing goes by voice and refuses a
             // direction. The dialog must then say that the result differs.
             var refused = op.tab === 1 && op.value && after.chords.some(function(c) { return c.beam === 0 && !c.cross && c.dir === op.value && c.up !== null && c.up !== (op.value === Direction.UP) && !qa.late(c) })
             if (refused && !showingResult) return count
-            qa.check(before, after, op, range)
+            if (rows) qa.checkNatural(before, after, op, range, rows)
+            else qa.check(before, after, op, range)
             if (issue || !showingResult) qa.fail("apply said: " + issue + notice, [op, qa.differs(qa.compared[0], qa.compared[1]).filter(function(d) { return op.tab !== 1 || d[1][2] !== op.value || d[0][2] === op.value })])
             if (preview && preview.changes.length) qa.fail("not idempotent", preview.changes.length)
             stack.length = pos; stack.push([before, after]); ++pos; ++count
