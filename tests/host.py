@@ -27,6 +27,20 @@ CASES = {
 }
 
 
+def isolated(home):
+    """Command prefix and environment for a MuseScore that cannot touch the real profile.
+
+    macOS stores settings through a service that ignores HOME, so a temporary
+    HOME alone would still read and write the user's own MuseScore settings.
+    """
+    real = Path.home()
+    profile = ('(version 1)(allow default)'
+               '(deny mach-lookup (global-name "com.apple.cfprefsd.agent") (global-name "com.apple.cfprefsd.daemon"))'
+               '(deny file-write* ' + "".join(f'(subpath "{real / folder}")' for folder in
+                                              ("Library/Preferences", "Library/Application Support/MuseScore", "Documents")) + ")")
+    return ["sandbox-exec", "-p", profile], dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home))
+
+
 def verify(path, hands, sizes):
     with ZipFile(path) as archive:
         score = ET.fromstring(archive.read(next(
@@ -49,9 +63,10 @@ def launch(home, jobs, qml):
         shutil.copy(HERE.parent / module, plugins)
     batch = home / "jobs.json"
     batch.write_text(json.dumps(jobs))
+    prefix, env = isolated(home)
     result = subprocess.run(
-        [MSCORE, "-d", "--extension", "musescore://extensions/v1/host.qml", "-j", str(batch)],
-        env=dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home)),
+        [*prefix, MSCORE, "-d", "--extension", "musescore://extensions/v1/host.qml", "-j", str(batch)],
+        env=env,
         capture_output=True, text=True, timeout=60,
     )
     logs = home / "Library/Application Support/MuseScore/MuseScore4/logs"

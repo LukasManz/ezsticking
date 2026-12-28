@@ -14,7 +14,7 @@ const { scan, planNatural, apply, snapshot, verify } = vm.runInNewContext(
 const frac = (numerator, denominator) => ({ numerator, denominator, ticks: Math.round(1920 * numerator / denominator) })
 
 // A bar is a list of [denominator or [n, d], kind] and { of: [actual, normal, unit], notes }.
-// Kinds: x struck, - rest, t tied, p partly tied.
+// Kinds: x struck, - rest, t tied, T tied with two noteheads, p partly tied.
 function makeScore(bars, { stickings = {}, drumset = {}, local = null } = {}) {
     const measures = []
     let tick = 0
@@ -34,7 +34,7 @@ function makeScore(bars, { stickings = {}, drumset = {}, local = null } = {}) {
             }
             const [length, kind] = item
             const [n, d] = Array.isArray(length) ? length : [1, length]
-            const tied = { x: [false], t: [true], p: [true, false] }[kind]
+            const tied = { x: [false], t: [true], p: [true, false], T: [true, true] }[kind]
             const segment = { tick: Math.round(at), annotations: [] }
             const element = { type: kind === "-" ? REST : CHORD, parent: segment, notes: (tied || []).map(back => ({ tieBack: back ? {} : null })) }
             Object.defineProperty(element, "tuplet", { get: () => tuplet && Object.assign({}, tuplet) })
@@ -92,6 +92,7 @@ check("a triplet on the & starts with the right hand", [2, 4], [[8, "x"], { of: 
 check("two 16th triplets in a beat", [1, 4], [trip("xxx", 16), trip(".xx", 16)], "RLRLR")
 check("a triplet on an e starts with the left hand", [1, 4], [[16, "x"], trip("xxx", 16), [16, "x"]], "RLRLL")
 check("a triplet off the 16th grid halves its window", [1, 4], [[32, "x"], trip("xxx", 32), [32, "x"], [8, "x"]], "RLRLLR")
+check("a triplet alone can halve its window", [1, 4], [[32, "x"], trip("xxx", 64), [16, "x"], [8, "x"]], "RLRLRR")
 check("a triplet of rests changes nothing around it", [1, 4], [[32, "-"], trip("...", 32), [32, "-"], [8, "x"]], "R")
 check("sextuplets alternate", [1, 4], [{ of: [6, 4, 16], notes: beat("xx.xxx") }], "RLLRL")
 check("quintuplets alternate", [1, 4], [{ of: [5, 4, 16], notes: beat("xxxxx") }], "RLRLR")
@@ -106,11 +107,12 @@ check("3/8 is one beat", [3, 8], x(8, 3), "RLR")
 check("6/16 is compound", [6, 16], x(16, 6), "RLRRLR")
 check("a duplet counts 1 &", [6, 8], [{ of: [2, 3, 8], notes: x(8, 2) }, ...x(8, 3)], "RRRLR")
 check("a quadruplet counts 1 e & a", [3, 8], [{ of: [4, 3, 8], notes: beat("x.xx", 8) }], "RRL")
+check("a split quadruplet note only changes its half", [3, 8], [{ of: [4, 3, 8], notes: [...x(8, 2), ...x(16, 2), ...x(8)] }], "RLRLR")
 check("5/8 counts eighths", [5, 8], [...x(8, 3), ...x(16, 4)], "RRRRLRL")
 check("7/8 counts eighths", [7, 8], [...x(8, 5), ...x(16, 4)], "RRRRRRLRL")
 check("2/2 counts eighths as 1 e & a", [2, 2], beat("xxxxx.xx", 8), "RLRLRRL")
 check("2/2 16ths alternate", [2, 2], x(16, 16), "RL".repeat(8))
-check("tied notes are skipped, partly tied ones are struck", [1, 4], [[16, "x"], [16, "t"], [16, "p"], [16, "x"]], "RRL")
+check("tied notes are skipped, partly tied ones are struck", [2, 4], [[16, "x"], [16, "t"], [16, "p"], [16, "x"], [8, "T"], [8, "x"]], "RRLR")
 check("a tied 32nd does not halve its window", [1, 4], [[32, "x"], [32, "t"], [16, "x"], [8, "x"]], "RLR")
 check("windows do not depend on earlier bars or beats", [3, 4], [trip("xx."), ...beat("x..x"), ...beat(".x.x")], "RLRLLL")
 

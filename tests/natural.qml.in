@@ -1,0 +1,109 @@
+// Injected into the production dialog for CLI tests. There is no window, so
+// MuseScore's undo is not available here. tests/regress.py covers that.
+function check(ok, name) {
+    if (!ok)
+        throw new Error("Natural check failed: " + name + " | " + issue + notice + mapWarning)
+}
+
+// One letter per main chord, or a dot.
+function hands(track) {
+    var result = ""
+    for (var segment = curScore.firstSegment(); segment; segment = segment.next) {
+        var chord = segment.elementAt(track)
+        if (!chord || chord.type !== Element.CHORD) continue
+        var sticking = Turbo.stickingAt({ segment: segment, track: track })
+        result += sticking ? sticking.text : "."
+    }
+    return result
+}
+
+function selectBlock(start, end, first, last) {
+    curScore.startCmd("Select range")
+    var selected = curScore.selection.selectRange(start, end, first, last)
+    curScore.endCmd()
+    check(selected, "select range")
+    selectionTimer.triggered()
+}
+
+function testDialog() {
+    tabs.currentIndex = 4
+    check(natural && !turbo && !issue && buttons.visible && !applyButton.enabled, "needs a range")
+    var name = curScore.scoreName.split(".")[0]
+    if (name === "linked") {
+        curScore.startCmd("Link a staff")
+        curScore.appendLinkedStaff(curScore.staves[0], curScore.parts[0])
+        curScore.endCmd()
+        // Only the upper staff is selected, but MuseScore copies its stickings.
+        selectBlock(0, 960, 0, 1)
+        check(rangeLabel.text.indexOf("linked") > 0, "names linked staves")
+        applyButton.clicked()
+        check(showingResult && hands(0) === hands(4) && hands(0).indexOf("R") === 0, "linked staff " + hands(0) + " " + hands(4))
+        entireScore.checked = true
+        applyButton.clicked()
+        check(showingResult && hands(0) === hands(4) && hands(0).indexOf(".") < 0, "both linked staves " + hands(0) + " " + hands(4))
+        console.log("EzSticking passed linked")
+        return
+    }
+
+    if (name === "dense") {
+        entireScore.checked = true
+        applyButton.clicked()
+        check(showingResult && notice.indexOf("36 changed") === 0, "notes that almost coincide")
+        console.log("EzSticking passed dense")
+        return
+    }
+
+    // A partial selection starts on the second 16th, in both voices, and still counts from the beat.
+    var all = Natural.scan(curScore).filter(function(row) { return row.track === 0 })
+    selectBlock(all[1].tick, all[3].tick, 0, 1)
+    check(rows.length === 3 && preview.changes.length === 3, "partial selection " + rows.length)
+    applyButton.clicked()
+    check(showingResult && notice.indexOf("3 changed") === 0, "partial apply")
+    check(hands(0).indexOf(".LR.") === 0 && hands(1) === ".R..", "partial hands " + hands(0))
+    check(!preview.changes.length && preview.unchanged === 3 && !applyButton.enabled, "second pass does nothing")
+
+    // Existing stickings, one of them twice on one note.
+    curScore.startCmd("Existing stickings")
+    Turbo.write(curScore, root, all[4].place, "x")
+    var twin = newElement(Element.STICKING)
+    twin.text = "L"
+    var cursor = curScore.newCursor()
+    cursor.track = 0
+    cursor.rewindToTick(all[4].tick)
+    cursor.add(twin)
+    curScore.endCmd()
+    entireScore.checked = true
+    check(rangeLabel.text.indexOf("percussion") > 0 && preview.skipped === 1
+          && previewLabel.text.indexOf("1 × Already has another sticking") > 0, "keeps existing " + previewLabel.text)
+    applyButton.clicked()
+    check(showingResult && Turbo.stickingsAt(all[4].place).length === 2, "left existing alone")
+    replaceBox.checked = true
+    check(!notice && preview.changes.length === 1 && !preview.skipped, "replace preview")
+    applyButton.clicked()
+    check(showingResult && Turbo.stickingsAt(all[4].place).length === 1, "replaced both")
+    check(hands(0) === EXPECTED[0] && hands(1) === EXPECTED[1], "hands " + hands(0) + " " + hands(1))
+    check(rows.every(function(row) { return row.hand }) && hands(4).replace(/\./g, "") === "", "entire score leaves pitched staves alone " + hands(4))
+    selectBlock(0, 1920, 1, 2)
+    selectionOnly.checked = true
+    check(preview.changes.length === 4, "a selected pitched staff works " + rows.length)
+
+    // An edit after the preview must be reviewed first.
+    curScore.startCmd("Edit")
+    Turbo.write(curScore, root, Natural.scan(curScore).filter(function(row) { return row.track === 4 })[0].place, "L")
+    curScore.endCmd()
+    hasApplied = false
+    applyButton.clicked()
+    check(!hasApplied && notice.indexOf("changed. Review") > 0, "stale preview")
+    var before = hands(4)
+    curScore.startCmd("Swap the drum map without a layout")
+    try {
+        var map = curScore.parts[0].instrumentAtTick(0).cloneDrumset()
+        map.setLine(38, 1)
+        curScore.replaceDrumset(curScore.parts[0], fraction(0, 1), map)
+        applyButton.clicked()
+        check(!hasApplied && mapWarning && hands(4) === before, "map conflict blocks the edit")
+    } finally {
+        curScore.endCmd(true)
+    }
+    console.log("EzSticking passed natural")
+}

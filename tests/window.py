@@ -17,6 +17,8 @@ import subprocess
 import tempfile
 import time
 
+from host import isolated
+
 ROOT = Path(__file__).resolve().parent.parent
 MSCORE = os.getenv("MSCORE", "/Applications/MuseScore 4.app/Contents/MacOS/mscore")
 BRIDGE = r'''
@@ -39,8 +41,9 @@ BRIDGE = r'''
 
 
 class Gui:
-    def __init__(self, *scores, plugin=True, bridge=True, patch=None):
+    def __init__(self, *scores, plugin=True, bridge=True, patch=None, page=0):
         self.scores, self.plugin, self.bridge, self.patch, self.n = [str(s) for s in scores], plugin, bridge, patch, 0
+        self.page = page  # None keeps the page that the plugin opens on.
 
     def __enter__(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="ez-gui-", ignore_cleanup_errors=True)
@@ -68,14 +71,17 @@ class Gui:
                            "application.welcomeDialogLastShownVersion": "99.0.0",
                            "application.welcomeDialogLastShownIndex": 4}, f)
         self.log = open(home / "stdout.log", "w")
-        self.proc = subprocess.Popen([MSCORE, *self.scores], stdout=self.log, stderr=self.log,
-                                     env=dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home)))
+        prefix, env = isolated(home)
+        # sandbox-exec becomes MuseScore, so the process ID stays the same.
+        self.proc = subprocess.Popen([*prefix, MSCORE, *self.scores], stdout=self.log, stderr=self.log, env=env)
         atexit.register(self.proc.kill)
         try:
             self.wait(lambda: any(Path(s).stem in w for s in self.scores for w in self.windows()), 40, "score window")
             time.sleep(1)
             if self.plugin:
                 self.open_plugin()
+                if self.bridge and self.page is not None:
+                    self.js(f"tabs.currentIndex = {self.page}")
         except BaseException:
             self.__exit__()
             raise
