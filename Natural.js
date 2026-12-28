@@ -63,6 +63,17 @@ function shift(length, full, previous) {
         && Math.abs(previous.length + length - full) <= SLACK ? previous.length : 0
 }
 
+// Read once per segment, since every staff's stickings are in one list.
+function stickingTexts(segment) {
+    var texts = {}
+    var annotations = segment.annotations
+    for (var i = 0; i < annotations.length; ++i) {
+        var element = annotations[i]
+        if (element.type === Element.STICKING) (texts[element.track] = texts[element.track] || []).push(element.text)
+    }
+    return texts
+}
+
 // One row per struck main chord, in score order.
 function scan(score) {
     if (typeof Element.STICKING !== "number" || typeof Element.TUPLET !== "number")
@@ -93,18 +104,14 @@ function scan(score) {
             bars.push({ sig: sig, stretch: stretch, start: -moved })
         }
         for (var segment = measure.firstSegment; segment; segment = segment.nextInMeasure) {
-            var annotations = null
+            var texts = null
             for (var track = 0; track < score.ntracks; ++track) {
                 var chord = segment.elementAt(track)
                 if (!chord || chord.type !== Element.CHORD || !isStruck(chord)) continue
-                if (!annotations) annotations = segment.annotations
-                var texts = []
-                for (var i = 0; i < annotations.length; ++i)
-                    if (annotations[i].type === Element.STICKING && annotations[i].track === track)
-                        texts.push(annotations[i].text)
+                if (!texts) texts = stickingTexts(segment)
                 var staff = Math.floor(track / 4)
                 var row = { element: chord, place: { segment: segment, track: track }, tick: segment.tick, track: track, hand: "",
-                            texts: texts, percussion: drums[staff] === undefined
+                            texts: texts[track] || [], percussion: drums[staff] === undefined
                                 ? !!staves[staff].part.instrumentAtTick(segment.tick).drumset : drums[staff] }
                 rows.push(row)
                 if (!tracks[track]) tracks[track] = { bar: bars[staff], root: bar(bars[staff].sig, bars[staff].start), tuplets: [], notes: [] }
