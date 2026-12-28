@@ -20,7 +20,7 @@ MuseScore {
     // screen with the score, so it only takes the room it needs, and is no
     // wider than MuseScore's side panel.
     implicitWidth: turbo ? 300 : 500
-    implicitHeight: turbo ? Math.min(560, pane.implicitHeight) : 560
+    implicitHeight: Math.min(turbo ? pane.implicitHeight : 560, 560, Math.max(300, Screen.desktopAvailableHeight - 60))
     width: implicitWidth
     height: implicitHeight
 
@@ -39,6 +39,9 @@ MuseScore {
     // The place that auto-start saw last, so that only a new selection starts it.
     property string seenPlace: ""
     property var inputBar: null
+    // Lives in MuseScore's score view, so remove it with this window.
+    property var mouse: null
+    Component.onDestruction: if (mouse && mouse.destroy) mouse.destroy()
     // How far the window moved up to fit a taller page on the screen.
     property real lifted: 0
     onHeightChanged: {
@@ -171,7 +174,7 @@ MuseScore {
             var screen = Array.from(Qt.application.screens).find(function(s) {
                 return middle.x >= s.virtualX && middle.x < s.virtualX + s.width && middle.y >= s.virtualY && middle.y < s.virtualY + s.height
             }) || Screen
-            var top = view.mapToGlobal(0, 0).y + 40
+            var top = Math.max(screen.virtualY + 60, view.mapToGlobal(0, 0).y + 40)
             // Leave room for the wider pages.
             Window.window.x = Math.max(screen.virtualX, Math.min(corner.x, screen.virtualX + screen.width - 500))
             lifted = overhang(top, screen)
@@ -361,6 +364,8 @@ MuseScore {
 
     // Start typing when a different note is selected in the score.
     function followSelection() {
+        // Taking the keyboard during a drag would cancel it.
+        if (isMouseDown()) return
         var place = curScore && Turbo.position(curScore)
         var seen = placeKey(place)
         if (seen === seenPlace) return
@@ -374,6 +379,18 @@ MuseScore {
         }
         Window.window.requestActivate()
         pad.forceActiveFocus()
+    }
+
+    // A PointHandler only watches. It becomes null if MuseScore drops the view.
+    function isMouseDown() {
+        if (!mouse) {
+            try {
+                mouse = Qt.createQmlObject("import QtQuick; PointHandler {}", findItem(ui.rootItem, "MainNotationView"))
+            } catch (error) {
+                mouse = { active: false }
+            }
+        }
+        return mouse.active
     }
 
     // The plugin API does not tell. MuseScore's toolbar shows it, but leaves

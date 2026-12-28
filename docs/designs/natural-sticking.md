@@ -39,6 +39,7 @@ All positions are in the staff's own time (a local time signature stretches it).
 
 - Scope is shared with the formatting pages. **Entire score** covers unpitched percussion only, since hands on a flute part are never wanted. A selection covers any selected staff, so marimba works.
 - **Replace existing stickings** is off by default. Off: notes that have any sticking are left alone. On: the note ends with exactly one sticking. Its size stays, other formatting goes. A single sticking that already names the right hand is unchanged in both cases, whatever its case, size or formatting, so Natural can run again after Style.
+- Notes whose linked staves have different stickings are skipped, since MuseScore would add, change or delete on all of them.
 - Letters are uppercase R and L. The Sticking style page changes case and size afterwards.
 - One Apply is one undo command. Preview, stale checks, drum map checks, verification and the dialog's Undo work as on the other pages.
 
@@ -54,7 +55,7 @@ All positions are in the staff's own time (a local time signature stretches it).
 
 - Turbo is the page shown on opening.
 - The window is only as tall as Turbo needs and grows for the other pages.
-- **Start when I select a note** is on by default and remembered. While the Turbo page is open, selecting one note in the score starts typing there and gives this window the keyboard. It must do nothing when off, on other pages, during note input, or for anything but one selected note. Selecting the same note again after Esc does not restart, since the selection did not change.
+- **Start when I select a note** is on by default and remembered. While the Turbo page is open, selecting one note in the score starts typing there and gives this window the keyboard. It must do nothing when off, on other pages, during note input, or for anything but one selected note. It waits until the mouse button is released, since taking the keyboard cancels a drag. Selecting the same note again after Esc does not restart, since the selection did not change.
 - MuseScore 4.7 never emits `scoreStateChanged` for plugins, so the selection is polled.
 - Note input is read from MuseScore's own toolbar model, created at run time. Input methods hidden in the toolbar are missing there, so an input position ahead of the selected note counts as note input too. If the model cannot be created, only the second check remains.
 - The window opens over MuseScore's side panel. Measured on a 1440 x 900 screen: the panel is 300 points wide, so a 300 point window covers no part of the page. The earlier center position covered the first system.

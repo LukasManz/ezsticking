@@ -57,7 +57,7 @@ function testDialog() {
         return
     }
 
-    if (name === "close" || name === "meters" || name === "local") {
+    if (name === "end" || name === "close" || name === "meters" || name === "local") {
         entireScore.checked = true
         applyButton.clicked()
         check(showingResult && !preview.changes.length && !preview.skipped, "applies to every note")

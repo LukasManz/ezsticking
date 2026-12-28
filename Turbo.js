@@ -66,15 +66,17 @@ function write(score, api, place, text) {
         cursor.track = place.track
         cursor.rewindToTick(place.segment.tick)
         // Another voice's tuplet can round to the same tick. Start earlier then.
-        if (cursor.segment && !cursor.segment.is(place.segment)) {
+        if (!cursor.segment || !cursor.segment.is(place.segment)) {
             cursor.rewindToTick(Math.max(0, place.segment.tick - 2))
             while (cursor.segment && !cursor.segment.is(place.segment) && cursor.tick <= place.segment.tick) cursor.next()
+            if (!cursor.segment || !cursor.segment.is(place.segment)) throw new Error("MuseScore could not find the note.")
         }
         cursor.add(element)
     } else {
-        // MuseScore forgets a size on undo unless the text states it.
-        var size = /<font size="[^"]*"\s*\/>/.exec(element.text)
-        if (size) text = size[0] + text
+        // MuseScore forgets a size on undo unless the text states it. The last
+        // size before the first letter counts.
+        var sizes = /^(?:\s|<[^>]*>)*/.exec(element.text)[0].match(/<font size="[^"]*"\s*\/>/g)
+        if (sizes) text = sizes.pop() + text
         if (element.text !== text) element.text = text
     }
     var written = stickingsAt(place)

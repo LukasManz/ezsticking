@@ -129,7 +129,7 @@ function scan(score, links) {
                     // Linked copies normally have the same stickings.
                     var copy = links[staff] + "," + track % 4
                     var group = copies[copy] = (copies[copy] || []).concat([row])
-                    if (row.texts.length !== group[0].texts.length) group[0].uneven = true
+                    if (JSON.stringify(row.texts) !== JSON.stringify(group[0].texts)) group[0].uneven = true
                     if (group[0].uneven) group.forEach(function(other) { other.uneven = true })
                 }
                 if (!tracks[track]) tracks[track] = { bar: bars[staff], root: bar(bars[staff].sig, bars[staff].start), tuplets: [], notes: [] }

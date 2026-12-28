@@ -8,6 +8,7 @@ import sys
 import tempfile
 import time
 
+from natural import SCORE
 from window import Gui, ROOT
 
 STATE = """
@@ -134,6 +135,25 @@ def main():
             g.click("click", x, y)
             time.sleep(0.3)
             check(g.js(STATE)["typing"], "Start works with the option off")
+
+        pitched = folder / "pitched" / "drag.mscx"
+        pitched.parent.mkdir()
+        pitched.write_text(SCORE)
+        with Gui(pitched, page=None) as g:
+            x, y = g.note_at(480, 4)
+            g.click("drag", x, y, x, y - 30, "hold=60")
+            time.sleep(0.5)
+            pitch = g.js("return Array.from(curScore.selection.elements)[0].pitch")
+            check(pitch > 38 and g.js(STATE)["typing"], "a slow drag still moves a note, then typing starts", pitch)
+            # Closing must not leave anything behind in the score view.
+            left, top = g.bounds("EzSticking")[:2]
+            g.click("click", left + 15, top + 16)
+            g.wait(lambda: "EzSticking" not in g.windows(), 5, "plugin closed")
+            g.click("drag", x, y - 30, x, y, "hold=30")
+            g.click("click", *(x + 80, y))
+            g.open_plugin()
+            time.sleep(0.5)
+            check(g.js("return tab") == 3, "opens again after closing")
     return len(failed)
 
 

@@ -59,7 +59,9 @@ LOCAL = score(part([1], "Global") + part([2], "Local"), [
 # Linking a staff leaves out the first of two stickings.
 UNEVEN = score(part([1], "Drums"), [staff(1, ["<voice>@SIG" + ("<Sticking><text>L</text></Sticking>" + note(0, text="R")) * 2
                                               + REST.format("half") + "</voice>"])])
-SCORES = {"dense": DENSE, "close": CLOSE, "meters": METERS, "local": LOCAL, "uneven": UNEVEN}
+# Both tuplets end the score. MuseScore finds no segment at the rounded tick of the last note.
+END = Path(__file__).parent / "fixtures" / "natural-end.mscx"
+SCORES = {"end": END.read_text(), "dense": DENSE, "close": CLOSE, "meters": METERS, "local": LOCAL, "uneven": UNEVEN}
 
 
 def run(home):

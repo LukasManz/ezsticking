@@ -118,11 +118,11 @@ function planNatural(rows, replace) {
     var result = { changes: [], unchanged: 0, skipped: 0, reasons: {} }
     for (var i = 0; i < rows.length; ++i) {
         var row = rows[i]
-        if (row.texts.length === 1 && row.texts[0].replace(/<[^>]*>/g, "").trim().toUpperCase() === row.hand)
-            result.unchanged++
-        else if (row.uneven)
-            // MuseScore would add or delete on the linked staves too.
+        if (row.uneven)
+            // MuseScore can add, change or delete on the linked staves too.
             skip(result, "Linked staves have different stickings")
+        else if (row.texts.length === 1 && row.texts[0].replace(/<[^>]*>/g, "").trim().toUpperCase() === row.hand)
+            result.unchanged++
         else if (row.texts.length && !replace)
             skip(result, "Already has another sticking")
         else

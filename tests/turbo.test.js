@@ -45,7 +45,7 @@ function makeScore({ sel = selection(), insertInto } = {}) {
         add(element) {},
         insertInto,
         newCursor() {
-            const cursor = { track: null, tick: null, added: [] }
+            const cursor = { track: null, tick: null, added: [], segment: { is: () => true } }
             cursor.rewindToTick = tick => { cursor.tick = tick }
             cursor.add = element => {
                 cursor.added.push(element)
@@ -297,6 +297,9 @@ test("a new letter keeps the size in the text, or a later undo would lose it", (
     seg.annotations = [existing]
     edit(makeScore(), makeApi(), at(seg, 0), "L", at(seg, 0))
     assert.equal(existing.text, '<font size="12"/>L')
+    existing.text = '<font size="13"/><font size="17"/>L<font size="9"/>'
+    edit(makeScore(), makeApi(), at(seg, 0), "R", at(seg, 0))
+    assert.equal(existing.text, '<font size="17"/>R')
 })
 test("extra stickings are removed from the end, so undo restores their order", () => {
     const { seg } = readySeg()

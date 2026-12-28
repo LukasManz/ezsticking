@@ -45,7 +45,7 @@ The **Natural** page gives every note the hand that belongs to its place in the 
 1. Choose **Plugins → EzSticking → Natural** and select a range in the score, or choose **Entire score** for all unpitched percussion.
 2. Review the counts and click **Apply**. One Undo removes everything again.
 
-Rests and missing notes never shift the hands, and a selection can start anywhere in a bar. Tied notes and grace notes get no sticking. Notes that already have a sticking keep it, unless you check **Replace existing stickings**.
+Rests and missing notes never shift the hands, and a selection can start anywhere in a bar. Tied notes and grace notes get no sticking. Notes that already have a sticking keep it, unless you check **Replace existing stickings**. A sticking that already names the right hand counts as unchanged, whatever its case or size. Notes whose linked staves have different stickings are skipped.
 
 - **32nds and faster** alternate within their half beat: 32nds are R L R L.
 - **Other tuplets** alternate from their first note. Duplets and quadruplets count like 1 & and 1 e & a.

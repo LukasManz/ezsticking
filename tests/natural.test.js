@@ -205,6 +205,9 @@ test("linked staves with different stickings are skipped", () => {
     const { changes, reasons } = planNatural(all, true)
     assert.equal(changes.length, 2)
     assert.equal(reasons["Linked staves have different stickings"], 2)
+    // The same count is not enough.
+    score.firstMeasure.firstSegment.annotations = [[0, "r"], [4, "L"]].map(([track, text]) => ({ type: STICKING, track, text }))
+    assert.equal(scan(score, [0, 0]).filter(row => row.uneven).length, 4)
     assert.equal(scan(score, [0, 1]).some(row => row.uneven), false)
 })
 test("a snapshot notices a staff that stops being percussion", () => {
