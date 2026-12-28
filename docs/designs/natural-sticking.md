@@ -56,3 +56,5 @@ All positions are in the staff's own time (a local time signature stretches it).
 - The window is only as tall as Turbo needs and grows for the other pages.
 - **Start when I select a note** is on by default and remembered. While the Turbo page is open, selecting one note in the score starts typing there and gives this window the keyboard. It must do nothing when off, on other pages, during note input, or for anything but one selected note. Selecting the same note again after Esc does not restart, since the selection did not change.
 - MuseScore 4.7 never emits `scoreStateChanged` for plugins, so the selection is polled.
+- Note input is read from MuseScore's own toolbar model, created at run time. Input methods hidden in the toolbar are missing there, so an input position ahead of the selected note counts as note input too. If the model cannot be created, only the second check remains.
+- The window opens over MuseScore's side panel. Measured on a 1440 x 900 screen: the panel is 300 points wide, so a 300 point window covers no part of the page. The earlier center position covered the first system.

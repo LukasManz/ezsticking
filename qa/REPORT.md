@@ -1,3 +1,45 @@
+# EzSticking: natural sticking and hands-free Turbo
+
+2026-12-28, branch `natural_sticking_plus_turbo_changes`, MuseScore Studio 4.7.8 on macOS. Compared with commit 3970462. Nothing was pushed, and the installed plugin was not changed. Older reports follow below.
+
+## For you to know
+- **One stray key in your real MuseScore settings.** A test run at 02:45 wrote `EzSticking.autoStart = false` to `~/Library/Preferences/org.musescore.MuseScore4.plist`. It is harmless: the plugin does not read that name. I left it, because you asked me not to touch your profile. To remove it, close MuseScore and run `defaults delete org.musescore.MuseScore4 EzSticking.autoStart`.
+- **Why it happened, and the fix.** macOS stores settings through a service that ignores the temporary home folder. The older test scripts had the same gap: MuseScore read your real settings during tests. Every test now runs MuseScore in a sandbox that blocks that service and any write to your MuseScore settings, Documents and application data.
+- **gstack's guard against destructive commands is off**, as you asked. Turn it on again with `gstack-config set destructive_guard on`.
+
+## Decisions
+| Question | Choice |
+| --- | --- |
+| 32nds | Every half beat that contains 32nds alternates in 32nds: R L R L. The other half keeps 1 e & a. |
+| Triplet that starts off the beat | It starts with the hand of its position: right on a beat or "&", left on an "e" or "a". |
+| Sextuplets, quintuplets and others | Alternate from the first note. Two or four notes in a compound meter count like 1 & and 1 e & a. |
+| 6/8, 9/8, 12/8, 3/8 | Dotted beats, counted like triplets. |
+| 2/2 | The half note is the beat, so eighths are 1 e & a. |
+| 5/8, 7/8 | Eighths are all right hand, 16ths alternate. |
+| Pickup bars | Counted back from the bar line. |
+| Ties | A tied note gets no sticking. A chord with one new notehead does. |
+| Existing stickings | Kept, unless "Replace existing stickings" is checked. |
+| Entire score | Unpitched percussion only. A selection can be on any staff. |
+| Tab order and names | Order kept, Natural added last, names shortened so that five fit: Style, Stems, Accents, Turbo, Natural. |
+| Window position | Top left, over the side panel and below the toolbars. 300 points wide, so it covers none of the page. |
+| Same note after Esc | Does not restart, since the selection did not change. |
+
+## Agents
+| Agent | Work |
+| --- | --- |
+| Claude Opus 5.6 | Design, plugin code, tests, coordination |
+| GPT-6.3 Astra | Independent rule checker in exact fractions and a random score fuzzer, written from the design without seeing the code |
+| Claude subagent | Platform questions in real windows, a click tool. Found the settings leak. |
+| Nemotron 3.5 Super VL | Hand-worked rule examples. Stopped twice before it finished. |
+
+## Found and fixed while building
+| Problem | Found by |
+| --- | --- |
+| A short bar after a complete bar in another meter continued the wrong count | Comparing notes with Astra's checker |
+| Scanning 32,000 notes that already have stickings took 1.7 s per selection change, now 0.4 s | `qa/natural_speed.py` |
+
+---
+
 # EzSticking overnight stress test, 0.6.0
 
 2026-12-27, branch `bugs_test_2`, MuseScore Studio 4.7.8 on macOS. Compared with commit 7bd2169. Nothing was pushed, and the installed plugin was not changed. The older 0.5.0 report follows below.

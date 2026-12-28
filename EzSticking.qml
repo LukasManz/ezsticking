@@ -17,8 +17,9 @@ MuseScore {
     categoryCode: "composing-arranging-tools"
     requiresScore: true
     // MuseScore resizes the window to the implicit size. Turbo shares the
-    // screen with the score, so it only takes the room it needs.
-    implicitWidth: turbo ? 400 : 500
+    // screen with the score, so it only takes the room it needs, and is no
+    // wider than MuseScore's side panel.
+    implicitWidth: turbo ? 300 : 500
     implicitHeight: turbo ? Math.min(560, pane.implicitHeight) : 560
     width: implicitWidth
     height: implicitHeight
@@ -37,6 +38,16 @@ MuseScore {
         : "Select one note in the score, then click Start."
     // The place that auto-start saw last, so that only a new selection starts it.
     property string seenPlace: ""
+    property var inputBar: null
+    // How far the window moved up to fit a taller page on the screen.
+    property real lifted: 0
+    onHeightChanged: {
+        var host = Window.window
+        if (!host) return
+        var top = host.y + lifted
+        lifted = Math.max(0, top + height - Screen.virtualY - Math.min(Screen.height, Screen.desktopAvailableHeight))
+        host.y = top - lifted
+    }
     readonly property int anchor: autoAnchor.checked ? 2 : below.checked ? 1 : 0
     onAnchorChanged: notice = ""
     readonly property int direction: autoStems.checked ? Direction.AUTO : down.checked ? Direction.DOWN : Direction.UP
@@ -147,6 +158,28 @@ MuseScore {
 
     onRun: {
         loadScore()
+        dock()
+    }
+
+    // Open at the top left of MuseScore, over its side panel and below the
+    // toolbars. Without these internals the window stays in the center.
+    function dock() {
+        try {
+            var view = findItem(ui.rootItem, "MainNotationView")
+            Window.window.x = ui.rootItem.mapToGlobal(0, 0).x
+            Window.window.y = view.mapToGlobal(0, 0).y + 40
+        } catch (error) {
+            console.log("EzSticking could not move its window:", error)
+        }
+    }
+
+    function findItem(item, name) {
+        if (item.objectName === name) return item
+        for (var i = 0; i < item.children.length; ++i) {
+            var found = findItem(item.children[i], name)
+            if (found) return found
+        }
+        return null
     }
 
     Timer {
@@ -313,7 +346,7 @@ MuseScore {
         var seen = place ? [curScore.scoreName, place.segment.tick, place.track].join() : ""
         if (seen === seenPlace) return
         seenPlace = seen
-        if (!place || typing) return
+        if (!place || typing || isNoteInput(place)) return
         // Do not take the keyboard just to repeat a warning.
         if (issue || mapWarning) {
             mapScore = null
@@ -322,6 +355,22 @@ MuseScore {
         }
         Window.window.requestActivate()
         pad.forceActiveFocus()
+    }
+
+    // The plugin API does not tell. MuseScore's toolbar shows it, but leaves
+    // out hidden buttons. The input position is also ahead of a note just entered.
+    function isNoteInput(place) {
+        if (!inputBar) {
+            try {
+                inputBar = Qt.createQmlObject("import MuseScore.NotationScene; NoteInputBarModel {}", root)
+            } catch (error) {
+                inputBar = { items: [] }
+            }
+        }
+        if (inputBar.items.some(function(item) { return /^note-input/.test(item.code) && item.checked })) return true
+        var cursor = curScore.newCursor()
+        cursor.inputStateMode = Cursor.INPUT_STATE_SYNC_WITH_SCORE
+        return !!cursor.segment && (cursor.tick !== place.segment.tick || cursor.track !== place.track)
     }
 
     function stopTurbo(message) {
@@ -425,20 +474,25 @@ MuseScore {
         onActiveFocusChanged: if (activeFocus && root.sourceScore) returnTimer.restart()
         // Covers this tab before Start and while paused.
         Keys.onShortcutOverride: function(event) { root.claimKey(event) }
-        padding: root.turbo ? 10 : 20
+        padding: root.turbo ? 8 : 20
         ColumnLayout {
             id: frame
             anchors.fill: parent
-            spacing: root.turbo ? 8 : 12
+            spacing: root.turbo ? 6 : 12
             TabBar {
                 id: tabs
                 Layout.fillWidth: true
+                Layout.preferredHeight: 32
                 currentIndex: 3
-                TabButton { text: "Style" }
-                TabButton { text: "Stems" }
-                TabButton { text: "Accents" }
-                TabButton { text: "Turbo" }
-                TabButton { text: "Natural" }
+                Repeater {
+                    model: ["Style", "Stems", "Accents", "Turbo", "Natural"]
+                    delegate: TabButton {
+                        required property string modelData
+                        text: modelData
+                        height: 32
+                        horizontalPadding: 2
+                    }
+                }
                 onCurrentIndexChanged: {
                     // Each tab reads different rows. Drop the old ones first.
                     root.rows = []
@@ -558,7 +612,7 @@ MuseScore {
                             columns: 2
                             columnSpacing: 16
                             Repeater {
-                                model: ["1  e  &  a", "R  L  R  L", "1  trip  let", "R  L  R", "1  e     a", "R  L     L", "1     &", "R     R"]
+                                model: ["1 e & a", "R L R L", "1 trip let", "R L R", "1 e a", "R L L", "1 &", "R R"]
                                 delegate: Label {
                                     required property int index
                                     required property string modelData
@@ -581,7 +635,7 @@ MuseScore {
                     ColumnLayout {
                         visible: root.turbo
                         Layout.fillWidth: true
-                        spacing: 8
+                        spacing: 6
                         Rectangle {
                             id: pad
                             Layout.fillWidth: true
@@ -619,7 +673,7 @@ MuseScore {
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.Wrap
                             font.pixelSize: 11
-                            text: "<b>R L</b> write &nbsp; <b>Space</b> skip &nbsp; <b>\u2190 \u2192</b> move &nbsp; <b>Backspace</b> delete last &nbsp; <b>"
+                            text: "<b>R L</b> write &nbsp; <b>Space</b> skip &nbsp; <b>\u2190 \u2192</b> move<br><b>Backspace</b> delete last &nbsp; <b>"
                                 + (Qt.platform.os === "osx" ? "\u2318Z" : "Ctrl+Z") + "</b> undo &nbsp; <b>Esc</b> stop"
                         }
                         RowLayout {
@@ -629,11 +683,14 @@ MuseScore {
                                 // A click must not take the keyboard from the pad.
                                 focusPolicy: Qt.TabFocus
                                 checked: true
+                                padding: 0
                                 text: "Start when I select a note"
                             }
                             Item { Layout.fillWidth: true }
                             Button {
                                 id: startButton
+                                Layout.preferredWidth: 60
+                                Layout.preferredHeight: 30
                                 text: "Start"
                                 highlighted: true
                                 onClicked: pad.forceActiveFocus()
