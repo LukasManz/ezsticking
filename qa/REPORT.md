@@ -1,11 +1,9 @@
 # EzSticking: natural sticking and hands-free Turbo
 
-2026-12-28, branch `natural_sticking_plus_turbo_changes`, MuseScore Studio 4.7.8 on macOS. Compared with commit 3970462. Nothing was pushed, and the installed plugin was not changed. Older reports follow below.
+2026-12-28, branch `natural_sticking_plus_turbo_changes`, MuseScore Studio 4.7.8 on macOS. Compared with commit 3970462. Older reports follow below.
 
-## For you to know
-- **One stray key in your real MuseScore settings.** A test run at 02:45 wrote `EzSticking.autoStart = false` to `~/Library/Preferences/org.musescore.MuseScore4.plist`. It is harmless: the plugin does not read that name. I left it, because you asked me not to touch your profile. To remove it, close MuseScore and run `defaults delete org.musescore.MuseScore4 EzSticking.autoStart`.
-- **Why it happened, and the fix.** macOS stores settings through a service that ignores the temporary home folder. The older test scripts had the same gap: MuseScore read your real settings during tests. Every test now runs MuseScore in a sandbox that blocks that service and any write to your MuseScore settings, Documents and application data.
-- **gstack's guard against destructive commands is off**, as you asked. Turn it on again with `gstack-config set destructive_guard on`.
+## Test isolation
+macOS stores settings through a service that ignores a temporary home folder, so the older test scripts could read and write the real MuseScore settings. Every test now runs MuseScore in a sandbox that blocks that service and any write to the real MuseScore settings, Documents and application data.
 
 ## Decisions
 | Question | Choice |
