@@ -10,6 +10,13 @@ function isPart(score) {
     return false
 }
 
+// A segment's exact position in ticks. MuseScore rounds segment.tick, so two
+// tuplets can have different segments at the same rounded tick.
+function exactTick(segment) {
+    var at = segment.fraction
+    return at ? 1920 * at.numerator / at.denominator : segment.tick
+}
+
 // The selected range as plain values, or null without a readable one, so an
 // unknown range never edits anything. End bounds are exclusive.
 function selectionScope(score) {
@@ -20,7 +27,7 @@ function selectionScope(score) {
     var end = selection.endSegment
     // A null end segment is the end of the score. Undefined is unreadable.
     if (!first || end === undefined) return null
-    var scope = { startTick: first.tick, endTick: end ? end.tick : Infinity,
+    var scope = { startTick: exactTick(first), endTick: end ? exactTick(end) : Infinity,
                   startStaff: selection.startStaff, endStaff: selection.endStaff, hidden: [], linked: false, label: "" }
     if (typeof scope.startStaff !== "number" || typeof scope.endStaff !== "number"
             || typeof scope.startTick !== "number" || !(scope.startTick < scope.endTick)) return null
@@ -42,7 +49,7 @@ function selectionScope(score) {
     // The end segment can follow a clef or key change in its own measure, so
     // step back to the last segment that is really inside the range.
     var last = end || score.lastSegment
-    while (last && last.tick >= scope.endTick) last = last.prev
+    while (last && exactTick(last) >= scope.endTick) last = last.prev
     var from = measureNumber(first)
     var to = measureNumber(last)
     if (from !== null) scope.label += ", m. " + from + (to !== null && to !== from ? "\u2013" + to : "")
@@ -156,7 +163,7 @@ function scan(score) {
             // the score still compares as unchanged.
             var at = entries.length
             while (at > start && entries[at - 1].track > track) --at
-            entries.splice(at, 0, { element: element, tick: segment.tick, track: track, accent: accent, marcato: marcato, reason: reason })
+            entries.splice(at, 0, { element: element, tick: exactTick(segment), track: track, accent: accent, marcato: marcato, reason: reason })
         }
     }
     return entries
@@ -174,7 +181,7 @@ function beamSpan(beam) {
         var parent = element && element.parent
         while (parent && typeof parent.tick !== "number") parent = parent.parent
         if (!parent || typeof element.track !== "number") return null
-        span.push({ tick: parent.tick, track: element.track })
+        span.push({ tick: exactTick(parent), track: element.track })
     }
     return span
 }
@@ -240,7 +247,7 @@ function stems(score, scope) {
         for (var track = 0; track < score.ntracks; ++track) {
             var chord = segment.elementAt(track)
             if (chord && chord.type === Element.CHORD)
-                visit(chord, segment.tick, track)
+                visit(chord, exactTick(segment), track)
         }
     }
     return rows
@@ -289,7 +296,7 @@ function accents(score) {
         for (var track = 0; track < score.ntracks; ++track) {
             var chord = segment.elementAt(track)
             if (chord && chord.type === Element.CHORD)
-                visit(chord, segment.tick, track)
+                visit(chord, exactTick(segment), track)
         }
     }
     return rows

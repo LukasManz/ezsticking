@@ -17,6 +17,8 @@ import subprocess
 import tempfile
 import time
 
+from host import isolated
+
 ROOT = Path(__file__).resolve().parent.parent
 MSCORE = os.getenv("MSCORE", "/Applications/MuseScore 4.app/Contents/MacOS/mscore")
 BRIDGE = r'''
@@ -38,9 +40,18 @@ BRIDGE = r'''
 '''
 
 
+def clicker(built=[]):
+    """Compile the click tool once per run."""
+    if not built:
+        built.append(tempfile.TemporaryDirectory(prefix="ez-click-"))
+        subprocess.run(["swiftc", "-O", "-o", built[0].name + "/click", str(ROOT / "tests/click.swift")], check=True)
+    return built[0].name + "/click"
+
+
 class Gui:
-    def __init__(self, *scores, plugin=True, bridge=True, patch=None):
+    def __init__(self, *scores, plugin=True, bridge=True, patch=None, page=0):
         self.scores, self.plugin, self.bridge, self.patch, self.n = [str(s) for s in scores], plugin, bridge, patch, 0
+        self.page = page  # None keeps the page that the plugin opens on.
 
     def __enter__(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="ez-gui-", ignore_cleanup_errors=True)
@@ -68,14 +79,18 @@ class Gui:
                            "application.welcomeDialogLastShownVersion": "99.0.0",
                            "application.welcomeDialogLastShownIndex": 4}, f)
         self.log = open(home / "stdout.log", "w")
-        self.proc = subprocess.Popen([MSCORE, *self.scores], stdout=self.log, stderr=self.log,
-                                     env=dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home)))
+        prefix, env = isolated(home)
+        # sandbox-exec becomes MuseScore, so the process ID stays the same.
+        self.proc = subprocess.Popen([*prefix, MSCORE, *self.scores], stdout=self.log, stderr=self.log, env=env)
         atexit.register(self.proc.kill)
         try:
             self.wait(lambda: any(Path(s).stem in w for s in self.scores for w in self.windows()), 40, "score window")
             time.sleep(1)
+            self.front()  # MuseScore fills its menus only once it has been in front.
             if self.plugin:
                 self.open_plugin()
+                if self.bridge and self.page is not None:
+                    self.js(f"tabs.currentIndex = {self.page}")
         except BaseException:
             self.__exit__()
             raise
@@ -112,8 +127,7 @@ end timeout'''], capture_output=True, text=True, check=True, timeout=15).stdout.
         return [w for w in self.ui("return name of every window").split(", ") if w]
 
     def front(self):
-        self.ui("set frontmost to true")
-        self.wait(lambda: self.ui("return frontmost") == "true", 5, "MuseScore in front")
+        self.wait(lambda: self.ui("set frontmost to true\ndelay 0.2\nreturn frontmost") == "true", 15, "MuseScore in front")
 
     def raise_(self, name):
         self.front()
@@ -127,13 +141,16 @@ end timeout'''], capture_output=True, text=True, check=True, timeout=15).stdout.
             ref = f'menu 1 of menu item "{item}" of {ref}'
         return self.ui(f'click menu item "{path[-1]}" of {ref}')
 
-    def key(self, text, down=""):
+    def key(self, text, down="", retry=True):
         """Real keystroke. Refuses to type into another application."""
         code = f"key code {text}" if isinstance(text, int) else f'keystroke "{text}"'
         out = self.ui(f'if not frontmost then return "no"\ntell application "System Events" to {code}'
                       + (f" using {{{down}}}" if down else ""))
         if out == "no":
-            raise RuntimeError("MuseScore is not in front")
+            if not retry:
+                raise RuntimeError("MuseScore is not in front")
+            self.front()
+            return self.key(text, down, False)
         time.sleep(0.15)
 
     def open_plugin(self):
@@ -166,6 +183,48 @@ end timeout'''], capture_output=True, text=True, check=True, timeout=15).stdout.
                 return r.get("value")
             time.sleep(0.01)
         raise TimeoutError(body[:300])
+
+    def click(self, *args):
+        """Real mouse: click("click", x, y, "shift"). Refuses to click anything but this MuseScore."""
+        tool = clicker()
+        for wait in (1, 2, 3, 0):  # Someone else may be using the computer.
+            self.front()
+            done = subprocess.run([tool, *map(str, args), f"--pid={self.proc.pid}"], capture_output=True, text=True)
+            if not done.returncode:
+                break
+            time.sleep(wait)
+        else:
+            raise RuntimeError(done.stderr)
+        time.sleep(0.25)
+
+    def bounds(self, name):
+        """(x, y, width, height) of a window on the screen."""
+        return tuple(map(int, self.ui(f'set w to first window whose name contains "{name}"\nset p to position of w\nset s to size of w\n'
+                                      'return (item 1 of p as text) & "," & (item 2 of p) & "," & (item 1 of s) & "," & (item 2 of s)').split(",")))
+
+    def place(self, name, x, y, width, height):
+        self.ui(f'set w to first window whose name contains "{name}"\nset position of w to {{{x}, {y}}}\nset size of w to {{{width}, {height}}}')
+
+    def focused(self):
+        """Name of the window that gets the keyboard."""
+        return self.ui('return name of (value of attribute "AXFocusedWindow")')
+
+    def note_at(self, tick, track=0):
+        """Screen point of the first notehead or the rest at a tick and track."""
+        x, y = self.js("""
+            function find(item) {
+                if (item.objectName === "MainNotationView") return item
+                for (var i = 0; i < item.children.length; ++i) { var found = find(item.children[i]); if (found) return found }
+                return null
+            }
+            var view = find(ui.rootItem), s = curScore.firstSegment(), track = %d
+            while (s && !(s.tick === %d && s.elementAt(track) && /Chord|Rest/.test(s.elementAt(track).name))) s = s.next
+            var e = s.elementAt(track), n = e.notes ? e.notes[0] : e
+            var scale = view.width / view.viewport.width, q = curScore.spatium
+            var p = view.mapToGlobal(((n.canvasPos.x + n.bbox.x + n.bbox.width / 2) * q - view.viewport.x) * scale,
+                                     ((n.canvasPos.y + n.bbox.y + n.bbox.height / 2) * q - view.viewport.y) * scale)
+            return [p.x, p.y]""" % (track, tick))
+        return round(x, 1), round(y, 1)
 
     def errors(self):
         return "\n".join(line[:400] for line in (self.home / "stdout.log").read_text().splitlines() if "ERROR" in line and "Synth" not in line)

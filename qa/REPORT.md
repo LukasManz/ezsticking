@@ -1,3 +1,75 @@
+# EzSticking: natural sticking and hands-free Turbo
+
+2026-12-28, branch `natural_sticking_plus_turbo_changes`, MuseScore Studio 4.7.8 on macOS. Compared with commit 3970462. Older reports follow below.
+
+## Test isolation
+macOS stores settings through a service that ignores a temporary home folder, so the older test scripts could read and write the real MuseScore settings. Every test now runs MuseScore in a sandbox that blocks that service and any write to the real MuseScore settings, Documents and application data.
+
+## Decisions
+| Question | Choice |
+| --- | --- |
+| 32nds | Every half beat that contains 32nds alternates in 32nds: R L R L. The other half keeps 1 e & a. |
+| Triplet that starts off the beat | It starts with the hand of its position: right on a beat or "&", left on an "e" or "a". |
+| Sextuplets, quintuplets and others | Alternate from the first note. Two or four notes in a compound meter count like 1 & and 1 e & a. |
+| 6/8, 9/8, 12/8, 3/8 | Dotted beats, counted like triplets. |
+| 2/2 | The half note is the beat, so eighths are 1 e & a. |
+| 5/8, 7/8 | Eighths are all right hand, 16ths alternate. |
+| Pickup bars | Counted back from the bar line. |
+| Ties | A tied note gets no sticking. A chord with one new notehead does. |
+| Existing stickings | Kept, unless "Replace existing stickings" is checked. |
+| Entire score | Unpitched percussion only. A selection can be on any staff. |
+| Tab order and names | Order kept, Natural added last, names shortened so that five fit: Style, Stems, Accents, Turbo, Natural. |
+| Window position | Top left, over the side panel and below the toolbars. 300 points wide, so it covers none of the page. |
+| Same note after Esc | Does not restart, since the selection did not change. Another notehead of the same chord does not either. |
+| Existing sticking with the right hand but another case or size | Unchanged, so Natural can run again after Style. A replaced letter keeps its size. |
+| Linked staves with different stickings | Skipped, with a reason in the preview. |
+| Version number | Left at 0.6.0. Raise it when you release. |
+
+## Agents
+| Agent | Work |
+| --- | --- |
+| Claude Opus 5.6 | Design, plugin code, tests, coordination |
+| GPT-6.3 Astra | Two review rounds: 11 findings, then 5 on the fixes. Independent rule checker in exact fractions and a random score fuzzer, written from the design without seeing the code |
+| Claude subagent | Platform questions in real windows, a click tool. Found the settings leak. |
+| Nemotron 3.5 Super VL | Hand-worked rule examples: no result, stopped. README check against the dialog: finished, two remarks, neither needed a change. |
+
+## Found and fixed while building
+| Problem | Found by |
+| --- | --- |
+| A short bar after a complete bar in another meter continued the wrong count | Comparing notes with Astra's checker |
+| Scanning 32,000 notes that already have stickings took 1.7 s per selection change, now 0.5 s | `qa/natural_speed.py` |
+| With auto-start on, dragging a pitched note was cancelled | Real mouse test |
+| Replacing a resized letter lost its size on a later Undo. Turbo had this before too. | Dialog fuzzer |
+| Natural could overwrite a note just outside the selection when two tuplet notes round to the same tick | Astra |
+| Natural could delete, add or overwrite stickings on linked staves that differ | Astra |
+| Some scores with tuplets close together refused Apply | Astra |
+| A staff that stopped being percussion did not refresh the preview | Astra |
+| Wrong hands in long local meters, and after a short bar in another meter of the same length | Astra |
+| Esc right after a letter could restart Turbo | Astra |
+| Undo changed the order of three or more stickings on one note | Astra |
+| The window could open partly off a small or second screen | Astra |
+
+Not changed: a timer error during deletion, which Astra could only simulate. It would be logged, and the next check runs 150 ms later.
+
+## Tests on the final code
+| Check | Result |
+| --- | --- |
+| Node tests | 178 passed |
+| `natural`, `turbo`, `dialog`, `accents`, `drums`, `host` | Passed |
+| `regress.py` in real windows | 13 of 13 |
+| `follow.py`, real mouse and keyboard: start, Esc, ranges, note input, drag, other pages, remembered option, placement, close and reopen | Passed |
+| `fuzz.py`, seeds 1200 to 1214, now with Natural | 791 edits, 0 failed |
+| `natural_fuzz.py` against Astra's checker, seeds 200 to 239 | 0 failed |
+
+Earlier builds tonight also passed `roundtrip.py` (12 scores), fuzz seeds 1100 to 1114, and natural seeds 100 to 199.
+
+## Unresolved
+- **Undo of Stems can lose a hand-set stem direction, rarely.** Seed 1013, one chord of 122. The original version does the same. Undo resets a beam that MuseScore has meanwhile reused for the next notes. A fix would change how Stems writes beams, so I left it. Check with `python3 -B qa/fuzz.py 1013 1 60`.
+- **Not tested:** Windows, Linux, other MuseScore versions, the light theme, a second monitor (only simulated), and MuseScore with its side panel hidden, where Turbo covers the left edge of the page.
+- **Remembering the option** was tested through a settings file, since the tests are kept away from your real settings.
+
+---
+
 # EzSticking overnight stress test, 0.6.0
 
 2026-12-27, branch `bugs_test_2`, MuseScore Studio 4.7.8 on macOS. Compared with commit 7bd2169. Nothing was pushed, and the installed plugin was not changed. The older 0.5.0 report follows below.

@@ -50,32 +50,48 @@ function select(score, place) {
     return note
 }
 
-// Set the only sticking at a place, or delete all if text is empty, then select
-// target. All of it is one undo command. Without an edit, MuseScore drops
+// Set the only sticking at a place, or delete all if text is empty. Call it
+// inside an undo command and roll that back if this throws.
+function write(score, api, place, text) {
+    var elements = stickingsAt(place)
+    // Undo adds them back in reverse, so start at the end to keep their order.
+    for (var i = elements.length - 1; i >= (text ? 1 : 0); --i) api.removeElement(elements[i])
+    var element = elements[0]
+    if (!text) {
+        // Nothing to write.
+    } else if (!element) {
+        element = api.newElement(Element.STICKING)
+        element.text = text
+        var cursor = score.newCursor()
+        cursor.track = place.track
+        cursor.rewindToTick(place.segment.tick)
+        // Another voice's tuplet can round to the same tick. Start earlier then.
+        if (!cursor.segment || !cursor.segment.is(place.segment)) {
+            cursor.rewindToTick(Math.max(0, place.segment.tick - 2))
+            while (cursor.segment && !cursor.segment.is(place.segment) && cursor.tick <= place.segment.tick) cursor.next()
+            if (!cursor.segment || !cursor.segment.is(place.segment)) throw new Error("MuseScore could not find the note.")
+        }
+        cursor.add(element)
+    } else {
+        // MuseScore forgets a size on undo unless the text states it. The last
+        // size before the first letter counts.
+        var sizes = /^(?:\s|<[^>]*>)*/.exec(element.text)[0].match(/<font size="[^"]*"\s*\/>/g)
+        if (sizes) text = sizes.pop() + text
+        if (element.text !== text) element.text = text
+    }
+    var written = stickingsAt(place)
+    if (text ? written.length !== 1 || written[0].text !== text : written.length)
+        throw new Error("MuseScore could not update the sticking.")
+}
+
+// Write at a place, then select target. All of it is one undo command. Without an edit, MuseScore drops
 // the command, so moving adds nothing to undo. The caller must have checked
 // the drum maps, since layout runs after the edit. Returns the selected note.
 function edit(score, api, place, text, target) {
     score.startCmd("Turbo sticking")
     var rollback = true
     try {
-        var elements = stickingsAt(place)
-        for (var i = text ? 1 : 0; i < elements.length; ++i) api.removeElement(elements[i])
-        var element = elements[0]
-        if (!text) {
-            // Nothing to write.
-        } else if (!element) {
-            element = api.newElement(Element.STICKING)
-            element.text = text
-            var cursor = score.newCursor()
-            cursor.track = place.track
-            cursor.rewindToTick(place.segment.tick)
-            cursor.add(element)
-        } else if (element.text !== text) {
-            element.text = text
-        }
-        var written = stickingsAt(place)
-        if (text ? written.length !== 1 || written[0].text !== text : written.length)
-            throw new Error("MuseScore could not update the sticking.")
+        write(score, api, place, text)
         var note = select(score, target)
         rollback = false
         return note

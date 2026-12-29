@@ -6,29 +6,51 @@ import "Scan.js" as Scan
 import "Styles.js" as Styles
 import "Batch.js" as Batch
 import "Turbo.js" as Turbo
+import "Natural.js" as Natural
 
 MuseScore {
     id: root
     title: "EzSticking"
-    description: "Style and type percussion stickings, set stem direction or position accents."
+    description: "Type, generate and style percussion stickings, set stem direction or position accents."
     version: "0.6.0"
     pluginType: "dialog"
     categoryCode: "composing-arranging-tools"
     requiresScore: true
-    width: 500
-    // Keep this constant. MuseScore sizes the window once, when the plugin loads.
-    height: 560
+    // MuseScore resizes the window to the implicit size. Turbo shares the
+    // screen with the score, so it only takes the room it needs, and is no
+    // wider than MuseScore's side panel.
+    implicitWidth: turbo ? 300 : 500
+    implicitHeight: Math.min(turbo ? pane.implicitHeight : 560, 560, Math.max(300, Screen.desktopAvailableHeight - 60))
+    width: implicitWidth
+    height: implicitHeight
 
-    property int tab: 0
+    property int tab: 3
     readonly property bool stems: tab === 1
     readonly property bool accents: tab === 2
     readonly property bool turbo: tab === 3
+    readonly property bool natural: tab === 4
     readonly property bool typing: turbo && pad.activeFocus
     // Set after a letter lands on the last note. The next one would replace it.
     property bool atEnd: false
     property var turboScore: null
     property string turboPlace: ""
-    readonly property string selectNote: "Select one note in the score first, then click Start."
+    readonly property string selectNote: autoStart.checked ? "Select one note in the score to start typing."
+        : "Select one note in the score, then click Start."
+    // The place that auto-start saw last, so that only a new selection starts it.
+    property string seenPlace: ""
+    property var inputBar: null
+    // Lives in MuseScore's score view, so remove it with this window.
+    property var mouse: null
+    Component.onDestruction: if (mouse && mouse.destroy) mouse.destroy()
+    // How far the window moved up to fit a taller page on the screen.
+    property real lifted: 0
+    onHeightChanged: {
+        var host = Window.window
+        if (!host) return
+        var top = host.y + lifted
+        lifted = overhang(top, Screen)
+        host.y = top - lifted
+    }
     readonly property int anchor: autoAnchor.checked ? 2 : below.checked ? 1 : 0
     onAnchorChanged: notice = ""
     readonly property int direction: autoStems.checked ? Direction.AUTO : down.checked ? Direction.DOWN : Direction.UP
@@ -72,6 +94,7 @@ MuseScore {
     function makePlan(current) {
         if (stems) return Styles.planStems(current, direction, scope ? inside : null)
         if (accents) return Styles.planAccents(current, anchor)
+        if (natural) return Styles.planNatural(current, replaceBox.checked)
         return Styles.plan(current, mode, resizeText ? base : null, extra)
     }
 
@@ -83,6 +106,7 @@ MuseScore {
         if (!curScore) throw new Error("Open a score to use EzSticking.")
         if (Scan.isPart(curScore)) throw new Error("Open the full score to use EzSticking.")
         if (turbo) return []
+        if (natural) return Natural.scan(curScore, Scan.linkGroups(curScore))
         return stems ? Scan.stems(curScore, readScope()) : accents ? Scan.accents(curScore) : Scan.scan(curScore)
     }
 
@@ -113,8 +137,9 @@ MuseScore {
     }
 
     function targets(current) {
-        if (entireScore.checked) return current
-        return current.filter(inside)
+        if (!entireScore.checked) return current.filter(inside)
+        // Nobody wants hands on every flute part.
+        return natural ? current.filter(function(row) { return row.percussion }) : current
     }
 
     function refresh(current) {
@@ -127,6 +152,7 @@ MuseScore {
         rows = targets(current).map(function(row) {
             if (stems) return { beamSpan: row.beamSpan, tremoloSpan: row.tremoloSpan, track: row.track, tick: row.tick,
                                 direction: row.direction, beamDirection: row.beamDirection, crossStaff: row.crossStaff }
+            if (natural) return { hand: row.hand, texts: row.texts, uneven: row.uneven }
             if (accents) return { anchor: row.anchor, glyph: row.glyph, reason: row.reason }
             return { element: { text: row.element.text, fontSize: row.element.fontSize },
                      accent: row.accent, marcato: row.marcato, reason: row.reason }
@@ -135,6 +161,43 @@ MuseScore {
 
     onRun: {
         loadScore()
+        dock()
+    }
+
+    // Open at the top left of MuseScore, over its side panel and below the
+    // toolbars. Without these internals the window stays in the center.
+    function dock() {
+        try {
+            var view = findItem(ui.rootItem, "MainNotationView")
+            var corner = ui.rootItem.mapToGlobal(0, 0)
+            var middle = ui.rootItem.mapToGlobal(ui.rootItem.width / 2, ui.rootItem.height / 2)
+            var screen = Array.from(Qt.application.screens).find(function(s) {
+                return middle.x >= s.virtualX && middle.x < s.virtualX + s.width && middle.y >= s.virtualY && middle.y < s.virtualY + s.height
+            }) || Screen
+            var top = Math.max(screen.virtualY + 60, view.mapToGlobal(0, 0).y + 40)
+            // Leave room for the wider pages.
+            Window.window.x = Math.max(screen.virtualX, Math.min(corner.x, screen.virtualX + screen.width - 500))
+            lifted = overhang(top, screen)
+            Window.window.y = top - lifted
+        } catch (error) {
+            console.log("EzSticking could not move its window:", error)
+        }
+    }
+
+    // How far a window with this top must move up to fit the screen. Its title
+    // bar must stay below the menu bar.
+    function overhang(top, screen) {
+        var bottom = screen.virtualY + Math.min(screen.height, screen.desktopAvailableHeight)
+        return Math.max(0, Math.min(top + height - bottom, top - screen.virtualY - 60))
+    }
+
+    function findItem(item, name) {
+        if (item.objectName === name) return item
+        for (var i = 0; i < item.children.length; ++i) {
+            var found = findItem(item.children[i], name)
+            if (found) return found
+        }
+        return null
     }
 
     Timer {
@@ -204,7 +267,9 @@ MuseScore {
             var plan = makePlan(targets(current))
             var count
             try {
-                count = Batch.apply(curScore, plan.changes)
+                count = Batch.apply(curScore, plan.changes, function(change) {
+                    Turbo.write(curScore, root, change.place, change.hand)
+                })
             } catch (error) {
                 // Nothing was committed. Keep the preview so Apply can be retried.
                 showingResult = false
@@ -284,9 +349,71 @@ MuseScore {
             + ", m. " + Scan.measureNumber(place.segment)
     }
 
+    // MuseScore sends plugins no signal for a new selection.
+    Timer {
+        interval: 150
+        repeat: true
+        running: root.turbo && autoStart.checked
+        onRunningChanged: root.seenPlace = ""
+        onTriggered: root.followSelection()
+    }
+
+    function placeKey(place) {
+        return place ? [curScore.scoreName, Scan.exactTick(place.segment), place.track].join() : ""
+    }
+
+    // Start typing when a different note is selected in the score.
+    function followSelection() {
+        // Taking the keyboard during a drag would cancel it.
+        if (isMouseDown()) return
+        var place = curScore && Turbo.position(curScore)
+        var seen = placeKey(place)
+        if (seen === seenPlace) return
+        seenPlace = seen
+        if (!place || typing || isNoteInput(place)) return
+        // Do not take the keyboard just to repeat a warning.
+        if (issue || mapWarning || !sourceScore || !curScore.is(sourceScore)) {
+            mapScore = null
+            loadScore()
+            if (issue || mapWarning) return
+        }
+        Window.window.requestActivate()
+        pad.forceActiveFocus()
+    }
+
+    // A PointHandler only watches. It becomes null if MuseScore drops the view.
+    function isMouseDown() {
+        if (!mouse) {
+            try {
+                mouse = Qt.createQmlObject("import QtQuick; PointHandler {}", findItem(ui.rootItem, "MainNotationView"))
+            } catch (error) {
+                mouse = { active: false }
+            }
+        }
+        return mouse.active
+    }
+
+    // The plugin API does not tell. MuseScore's toolbar shows it, but leaves
+    // out hidden buttons. The input position is also ahead of a note just entered.
+    function isNoteInput(place) {
+        if (!inputBar) {
+            try {
+                inputBar = Qt.createQmlObject("import MuseScore.NotationScene; NoteInputBarModel {}", root)
+            } catch (error) {
+                inputBar = { items: [] }
+            }
+        }
+        if (inputBar.items.some(function(item) { return /^note-input/.test(item.code) && item.checked })) return true
+        var cursor = curScore.newCursor()
+        cursor.inputStateMode = Cursor.INPUT_STATE_SYNC_WITH_SCORE
+        return !!cursor.segment && (cursor.tick !== place.segment.tick || cursor.track !== place.track)
+    }
+
     function stopTurbo(message) {
         startButton.forceActiveFocus()
         notice = message
+        // The last letter may have moved the selection since the last poll.
+        seenPlace = placeKey(curScore && Turbo.position(curScore))
     }
 
     // Runs whenever the pad gains focus, so also on returning from the score,
@@ -373,24 +500,37 @@ MuseScore {
         }
     }
 
+    Settings {
+        category: "EzSticking"
+        property alias startOnSelection: autoStart.checked
+    }
+
     Pane {
+        id: pane
         anchors.fill: parent
         focus: true
         onActiveFocusChanged: if (activeFocus && root.sourceScore) returnTimer.restart()
         // Covers this tab before Start and while paused.
         Keys.onShortcutOverride: function(event) { root.claimKey(event) }
-        padding: 20
+        padding: root.turbo ? 8 : 20
         ColumnLayout {
             id: frame
             anchors.fill: parent
-            spacing: 12
+            spacing: root.turbo ? 6 : 12
             TabBar {
                 id: tabs
                 Layout.fillWidth: true
-                TabButton { text: "Sticking style" }
-                TabButton { text: "Stem direction" }
-                TabButton { text: "Accent position" }
-                TabButton { text: "Turbo sticking" }
+                Layout.preferredHeight: 32
+                currentIndex: 3
+                Repeater {
+                    model: ["Style", "Stems", "Accents", "Turbo", "Natural"]
+                    delegate: TabButton {
+                        required property string modelData
+                        text: modelData
+                        height: 32
+                        horizontalPadding: 2
+                    }
+                }
                 onCurrentIndexChanged: {
                     // Each tab reads different rows. Drop the old ones first.
                     root.rows = []
@@ -431,7 +571,7 @@ MuseScore {
                             wrapMode: Text.Wrap
                             textFormat: Text.PlainText
                             visible: !root.issue
-                            text: entireScore.checked ? "All staves and voices"
+                            text: entireScore.checked ? (root.natural ? "All unpitched percussion staves" : "All staves and voices")
                                 : root.scope ? root.scope.label + (root.scope.linked && !root.accents ? " + linked staves" : "")
                                 : "Select measures in the score, or choose Entire score."
                         }
@@ -498,25 +638,46 @@ MuseScore {
                         }
                     }
                     ColumnLayout {
-                        visible: root.turbo
+                        visible: root.natural
                         enabled: !root.issue
                         Layout.fillWidth: true
-                        spacing: 12
                         Label {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            text: "Select a note in the score, then click Start. Each letter moves on to the next note, skipping rests."
+                            text: "Writes R or L on every note from its place in the beat. Rests and missing notes never shift the hands."
                         }
-                        Button {
-                            id: startButton
-                            text: "Start"
-                            highlighted: true
-                            onClicked: pad.forceActiveFocus()
+                        GridLayout {
+                            columns: 2
+                            columnSpacing: 16
+                            Repeater {
+                                model: ["1 e & a", "R L R L", "1 trip let", "R L R", "1 e a", "R L L", "1 &", "R R"]
+                                delegate: Label {
+                                    required property int index
+                                    required property string modelData
+                                    text: modelData
+                                    font.bold: index % 2 === 1
+                                }
+                            }
                         }
+                        CheckBox {
+                            id: replaceBox
+                            text: "Replace existing stickings"
+                            onCheckedChanged: root.notice = ""
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            text: "Tied notes and grace notes get no sticking."
+                        }
+                    }
+                    ColumnLayout {
+                        visible: root.turbo
+                        Layout.fillWidth: true
+                        spacing: 6
                         Rectangle {
                             id: pad
                             Layout.fillWidth: true
-                            implicitHeight: 64
+                            implicitHeight: padLabel.implicitHeight + 16
                             radius: 4
                             color: "transparent"
                             border.width: root.typing ? 3 : 1
@@ -532,37 +693,46 @@ MuseScore {
                             }
                             Label {
                                 id: padLabel
-                                anchors.fill: parent
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
                                 anchors.margins: 8
                                 horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
                                 wrapMode: Text.Wrap
                                 textFormat: Text.PlainText
                                 font.bold: root.typing
-                                text: !root.typing ? "Not typing"
+                                text: !root.typing ? root.notice || root.selectNote
                                     : root.atEnd ? "Last note reached. Press \u2190 to go back."
                                     : "Typing: " + root.turboPlace
                             }
                         }
-                        GridLayout {
-                            columns: 2
-                            columnSpacing: 16
-                            Repeater {
-                                model: ["R  L", "Write the letter and move on", "Space", "Leave the note blank",
-                                        "\u2190  \u2192", "Move without changing anything",
-                                        "Backspace", "Go back and delete that sticking", "\u2318Z", "Undo", "Esc", "Stop typing"]
-                                delegate: Label {
-                                    required property int index
-                                    required property string modelData
-                                    text: modelData === "\u2318Z" && Qt.platform.os !== "osx" ? "Ctrl+Z" : modelData
-                                    font.bold: index % 2 === 0
-                                }
-                            }
-                        }
                         Label {
                             Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.Wrap
-                            text: "Clicking the score pauses typing. Typing on a note that has a sticking replaces it."
+                            font.pixelSize: 11
+                            text: "<b>R L</b> write &nbsp; <b>Space</b> skip &nbsp; <b>\u2190 \u2192</b> move<br><b>Backspace</b> delete last &nbsp; <b>"
+                                + (Qt.platform.os === "osx" ? "\u2318Z" : "Ctrl+Z") + "</b> undo &nbsp; <b>Esc</b> stop"
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            CheckBox {
+                                id: autoStart
+                                // A click must not take the keyboard from the pad.
+                                focusPolicy: Qt.TabFocus
+                                checked: true
+                                padding: 0
+                                text: "Start when I select a note"
+                            }
+                            Item { Layout.fillWidth: true }
+                            Button {
+                                id: startButton
+                                Layout.preferredWidth: 60
+                                Layout.preferredHeight: 30
+                                text: "Start"
+                                highlighted: true
+                                onClicked: pad.forceActiveFocus()
+                            }
                         }
                     }
                     ColumnLayout {
@@ -657,7 +827,8 @@ MuseScore {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 visible: text.length > 0
-                text: root.issue || root.validation || root.notice || (root.turbo || root.needsRange || root.rows.length ? "" :
+                text: root.issue || root.validation || (root.turbo ? "" : root.notice) || (root.turbo || root.needsRange || root.rows.length ? "" :
+                    root.natural ? (entireScore.checked ? "No unpitched percussion found. Select the notes instead." : "No notes found.") :
                     root.stems ? "No stems found." : root.accents ? "No accents, marcatos, staccatos or tenutos found." : "No stickings found. Select a note and choose Add → Text → Sticking.")
                 font.bold: true
             }
@@ -681,22 +852,22 @@ MuseScore {
             }
             RowLayout {
                 id: buttons
+                visible: !root.turbo
                 Layout.fillWidth: true
                 Button {
                     id: undoButton
-                    visible: !root.turbo
                     text: "Undo"
                     enabled: root.applied.length > 0
                     onClicked: root.undoApply()
                 }
                 Item { Layout.fillWidth: true }
                 Button {
-                    text: root.turbo || root.hasApplied || root.issue ? "Close" : "Cancel"
+                    text: root.hasApplied || root.issue ? "Close" : "Cancel"
                     onClicked: quit()
                 }
                 Button {
                     id: applyButton
-                    visible: !root.issue && !root.turbo
+                    visible: !root.issue
                     enabled: !!root.preview && root.preview.changes.length > 0
                     text: "Apply"
                     highlighted: true

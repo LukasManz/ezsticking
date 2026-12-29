@@ -2,18 +2,18 @@
 
 # EzSticking
 
-EzSticking 0.6.0 restyles native percussion stickings, sets stem direction or positions accents in a selected passage or an entire MuseScore Studio 4 score. It also types new stickings with one key per note.
+EzSticking 0.6.0 restyles native percussion stickings, sets stem direction or positions accents in a selected passage or an entire MuseScore Studio 4 score. It also types new stickings with one key per note, or writes them all from the rhythm.
 
 ## Install
 
 1. Create an `EzSticking` folder inside the plugins location shown in **Preferences → Folders**.
-2. Copy `EzSticking.qml`, `Scan.js`, `Styles.js`, `Batch.js` and `Turbo.js` into that folder together.
+2. Copy `EzSticking.qml`, `Scan.js`, `Styles.js`, `Batch.js`, `Turbo.js` and `Natural.js` into that folder together.
 3. In **Home → Plugins**, choose **Reload plugins**, select **EzSticking** and click **Enable**.
 
 ## Type stickings with one key per note
 
-1. Open the full score and choose **Plugins → EzSticking → Turbo sticking**.
-2. Click a note in the score, then click **Start**.
+1. Open the full score and choose **Plugins → EzSticking**. The **Turbo** page opens in a small window at the top left, over the palettes.
+2. Click a note in the score. Typing starts there at once.
 3. Type **R** and **L**. Each letter is written in the case you type and moves on to the next note.
 
 | Key | Action |
@@ -27,11 +27,36 @@ EzSticking 0.6.0 restyles native percussion stickings, sets stem direction or po
 
 Turbo stays in the staff and voice of the selected note and skips rests and grace notes. Tied notes get a stop, so press Space to pass them. After the last note it ignores letters, so nothing is overwritten by accident.
 
-The blue frame means EzSticking is listening. Clicking the score pauses typing, and MuseScore's own shortcuts apply there: **R repeats the selection**. Click the EzSticking window or **Start** to go on. Other labels, such as RL, still need **Add → Text → Sticking**.
+The blue frame means EzSticking is listening. **Start when I select a note** is on at first, so selecting a note in the score moves the keyboard to EzSticking. Turn it off to edit the score with the window open. EzSticking remembers your choice. Typing then only starts when you click **Start** or the frame.
+
+After **Esc**, or with the option off, MuseScore's own shortcuts apply in the score: **R repeats the selection**. Nothing starts by itself during note input, for several selected notes, or on the other pages. Other labels, such as RL, still need **Add → Text → Sticking**.
+
+## Write natural sticking from the rhythm
+
+The **Natural** page gives every note the hand that belongs to its place in the beat.
+
+| Count | Hands |
+| --- | --- |
+| 1 e & a | R L R L |
+| 1 trip let | R L R |
+| 1 e a | R L L |
+| 1 & | R R |
+
+1. Choose **Plugins → EzSticking → Natural** and select a range in the score, or choose **Entire score** for all unpitched percussion.
+2. Review the counts and click **Apply**. One Undo removes everything again.
+
+Rests and missing notes never shift the hands, and a selection can start anywhere in a bar. Tied notes and grace notes get no sticking. Notes that already have a sticking keep it, unless you check **Replace existing stickings**. A sticking that already names the right hand counts as unchanged, whatever its case or size. Notes whose linked staves have different stickings are skipped.
+
+- **32nds and faster** alternate within their half beat: 32nds are R L R L.
+- **Other tuplets** alternate from their first note. Duplets and quadruplets count like 1 & and 1 e & a.
+- **6/8, 9/8, 12/8** and other meters in threes count like triplets: R L R per beat, or R L R L R L for 16ths. In **2/2** the eighths are 1 e & a.
+- **A pickup bar** counts backwards from the bar line, so a single 16th pickup is an "a": L.
+
+The letters are uppercase. Use the **Style** page to change their case or size.
 
 ## Format just the drumline
 
-1. Open the full score and choose **Plugins → EzSticking**. Leave **Selection** active.
+1. Open the full score and choose **Plugins → EzSticking**, then the **Style**, **Stems** or **Accents** page. Leave **Selection** active.
 2. In the score, select a range across the drumline staves and measures. Check the staff names, measures and counts in the dialog.
 3. Pick a tab and formatting option, then click **Apply**. Keep the window open to select another passage or switch tabs.
 
@@ -39,19 +64,19 @@ The three formatting tabs use the same range, including all voices and partial m
 
 ## Set stems up or down
 
-Open the full score and choose **Plugins → EzSticking → Stem direction**. Choose **Stems up**, **Stems down** or **Automatic (MuseScore default)**, review the count and click **Apply**. One Undo restores the previous directions.
+Open the full score and choose **Plugins → EzSticking → Stems**. Choose **Stems up**, **Stems down** or **Automatic (MuseScore default)**, review the count and click **Apply**. One Undo restores the previous directions.
 
 This tab works even without stickings and leaves all text alone. It counts one stem per chord, including grace notes and beamed notes. Rests and stemless chords are excluded. If a beam crosses the selection boundary, the preview counts its selected stems as skipped. Select the whole beam to change it. The two chords of a two-note tremolo share a stem side, so select both to change them. Beams between two staves are always skipped. **Stems up** and **Stems down** make automatic directions explicit, even when a stem already points the chosen way. **Automatic** clears explicit stem and beam directions, including ones set by hand, so MuseScore decides again.
 
 ## Put accents and other articulations above or below the staff
 
-Open the full score and choose **Plugins → EzSticking → Accent position**. Choose **All above staff**, **All below staff** or **Automatic (MuseScore default)**, review the count and click **Apply**. One Undo restores the previous positions.
+Open the full score and choose **Plugins → EzSticking → Accents**. Choose **All above staff**, **All below staff** or **Automatic (MuseScore default)**, review the count and click **Apply**. One Undo restores the previous positions.
 
 This tab works even without stickings. It moves accents (**>**), marcatos, staccatos, tenutos and their combinations, in every voice and on grace notes. Other articulations, such as staccatissimo, stay in place. MuseScore keeps staccatos and tenutos close to the note, so they can sit above or below it inside the staff. **All above staff** and **All below staff** make automatic positions explicit, so marks stay put if you flip stems later. **Automatic** clears those positions, including ones set by hand, so MuseScore decides again. Manual offsets stay.
 
 ## Style stickings
 
-Open the full score and choose **EzSticking** from the **Plugins** menu. The examples below use regular accents on the first and fourth notes.
+Open the full score and choose **Plugins → EzSticking → Style**. The examples below use regular accents on the first and fourth notes.
 
 | Mode | Result |
 | --- | --- |
@@ -82,7 +107,7 @@ Use **Add → Text → Sticking** for individual R and L letters. Bold, italic, 
 
 ## Tests
 
-The JavaScript tests use Node.js. The Python scripts launch MuseScore Studio 4.7.8 on macOS with temporary profiles. The first five verify exported scores. `regress.py` opens real windows, so it needs an unlocked screen and accessibility permission for the terminal. Set the `MSCORE` environment variable to override the executable path.
+The JavaScript tests use Node.js. The Python scripts launch MuseScore Studio 4.7.8 on macOS with temporary profiles. The first six verify exported scores. `regress.py` and `follow.py` open real windows, so they need an unlocked screen and accessibility permission for the terminal. `follow.py` also moves the mouse. MuseScore runs in a macOS sandbox that keeps the tests away from your own settings and scores. Set the `MSCORE` environment variable to override the executable path.
 
 ```sh
 node --test tests/*.test.js
@@ -91,7 +116,9 @@ python3 -B tests/dialog.py
 python3 -B tests/drums.py
 python3 -B tests/accents.py
 python3 -B tests/turbo.py
+python3 -B tests/natural.py
 python3 -B tests/regress.py
+python3 -B tests/follow.py
 ```
 
 GitHub Actions runs the JavaScript tests on every push and pull request. The Python scripts need MuseScore Studio, so run them locally.
