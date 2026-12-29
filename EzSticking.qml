@@ -16,11 +16,11 @@ MuseScore {
     pluginType: "dialog"
     categoryCode: "composing-arranging-tools"
     requiresScore: true
-    // MuseScore resizes the window to the implicit size. Turbo shares the
-    // screen with the score, so it only takes the room it needs, and is no
-    // wider than MuseScore's side panel.
-    implicitWidth: turbo ? 300 : 500
-    implicitHeight: Math.min(turbo ? pane.implicitHeight : 560, 560, Math.max(300, Screen.desktopAvailableHeight - 60))
+    // MuseScore resizes the window to the implicit size. It shares the screen
+    // with the score, so it only takes the room it needs, and is no wider than
+    // MuseScore's side panel.
+    implicitWidth: 300
+    implicitHeight: Math.min(pane.implicitHeight, 560, Math.max(300, Screen.desktopAvailableHeight - 60))
     width: implicitWidth
     height: implicitHeight
 
@@ -81,9 +81,9 @@ MuseScore {
     readonly property real extra: Number(extraField.text)
     readonly property string validation: {
         if (tab !== 0 || !resizeText) return ""
-        if (!validSize(baseField.text, 1)) return "Enter a base size from 1 to 100 pt, in tenths of a point."
+        if (!validSize(baseField.text, 1)) return "Enter a base size from 1 to 100 pt, in tenths."
         if (mode === 3 && (!validSize(extraField.text, 0.1) || base + extra > 100))
-            return "Enter an increase of at least 0.1 pt in tenths, up to 100 pt total."
+            return "Enter an increase from 0.1 pt, in tenths, up to 100 pt in total."
         return ""
     }
     readonly property var preview: {
@@ -147,9 +147,19 @@ MuseScore {
         sourceScore = curScore
         scope = readScope()
         snapshot = Batch.snapshot(current)
-        // Bind controls to plain values. The host properties lack change
-        // signals, and live wrappers may expire before the next preview.
-        rows = targets(current).map(function(row) {
+        rows = plainRows(current)
+    }
+
+    // New beams change what a stem edit skips, but not the snapshot, so
+    // compare the previewed rows too.
+    function isStale(current) {
+        return changed() || snapshot !== Batch.snapshot(current) || JSON.stringify(rows) !== JSON.stringify(plainRows(current))
+    }
+
+    // Bind controls to plain values. The host properties lack change
+    // signals, and live wrappers may expire before the next preview.
+    function plainRows(current) {
+        return targets(current).map(function(row) {
             if (stems) return { beamSpan: row.beamSpan, tremoloSpan: row.tremoloSpan, track: row.track, tick: row.tick,
                                 direction: row.direction, beamDirection: row.beamDirection, crossStaff: row.crossStaff }
             if (natural) return { hand: row.hand, texts: row.texts, uneven: row.uneven }
@@ -175,8 +185,7 @@ MuseScore {
                 return middle.x >= s.virtualX && middle.x < s.virtualX + s.width && middle.y >= s.virtualY && middle.y < s.virtualY + s.height
             }) || Screen
             var top = Math.max(screen.virtualY + 60, view.mapToGlobal(0, 0).y + 40)
-            // Leave room for the wider pages.
-            Window.window.x = Math.max(screen.virtualX, Math.min(corner.x, screen.virtualX + screen.width - 500))
+            Window.window.x = Math.max(screen.virtualX, Math.min(corner.x, screen.virtualX + screen.width - root.width))
             lifted = overhang(top, screen)
             Window.window.y = top - lifted
         } catch (error) {
@@ -247,7 +256,7 @@ MuseScore {
     function returned() {
         if (turbo) return
         try {
-            if (issue || mapWarning || changed() || snapshot !== Batch.snapshot(readScore())) loadScore()
+            if (issue || mapWarning || isStale(readScore())) loadScore()
         } catch (error) {
             issue = error.message
         }
@@ -257,7 +266,7 @@ MuseScore {
         if (!preview || !preview.changes.length) return
         try {
             var current = readScore()
-            if (changed() || snapshot !== Batch.snapshot(current)) {
+            if (isStale(current)) {
                 refresh(current)
                 checkMap()
                 showingResult = false
@@ -299,7 +308,7 @@ MuseScore {
             }
             showingResult = verified
             notice = verified
-                ? count + " changed   ·   " + plan.unchanged + " unchanged   ·   " + plan.skipped + " skipped"
+                ? count + " changed · " + plan.unchanged + " unchanged · " + plan.skipped + " skipped"
                 : "The edit was applied, but the score does not match the preview. "
                     + "Review the score and use Undo if needed. The counts now show the current score."
         } catch (error) {
@@ -347,6 +356,8 @@ MuseScore {
         var staff = curScore.staves[Math.floor(place.track / 4)]
         turboPlace = ((staff.part && staff.part.partName) || "Staff " + (Math.floor(place.track / 4) + 1))
             + ", m. " + Scan.measureNumber(place.segment)
+        // Turbo's own moves are not a new selection.
+        seenPlace = placeKey(place)
     }
 
     // MuseScore sends plugins no signal for a new selection.
@@ -359,7 +370,13 @@ MuseScore {
     }
 
     function placeKey(place) {
-        return place ? [curScore.scoreName, Scan.exactTick(place.segment), place.track].join() : ""
+        if (!place) return ""
+        // Another note of the same chord or its grace notes is a new selection too.
+        var note = curScore.selection.elements[0]
+        var chord = note.parent
+        function indexIn(list, item) { return Array.from(list).findIndex(function(other) { return other.is(item) }) }
+        var grace = chord.parent.type === Element.CHORD ? indexIn(chord.parent.graceNotes, chord) : -1
+        return [curScore.scoreName, Scan.exactTick(place.segment), place.track, grace, indexIn(chord.notes, note)].join()
     }
 
     // Start typing when a different note is selected in the score.
@@ -446,7 +463,7 @@ MuseScore {
         cmd("action://notation/" + action)
         var after = last && Turbo.stickingAt(last)
         // Redoing the letter on the last note protects it again.
-        atEnd = action === "redo" && !!after && after.text !== text
+        atEnd = action === "redo" && !!after && (atEnd || after.text !== text)
         // Undo selects the note again, unless the edit was not a turbo one.
         if (Turbo.position(curScore)) showTurbo(curScore.selection.elements[0])
     }
@@ -500,6 +517,13 @@ MuseScore {
         }
     }
 
+    // MuseScore reads the title and category up to the first brace, so keep this below them.
+    component Hint: Label {
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        font.pixelSize: 11
+    }
+
     Settings {
         category: "EzSticking"
         property alias startOnSelection: autoStart.checked
@@ -512,11 +536,11 @@ MuseScore {
         onActiveFocusChanged: if (activeFocus && root.sourceScore) returnTimer.restart()
         // Covers this tab before Start and while paused.
         Keys.onShortcutOverride: function(event) { root.claimKey(event) }
-        padding: root.turbo ? 8 : 20
+        padding: 8
         ColumnLayout {
             id: frame
             anchors.fill: parent
-            spacing: root.turbo ? 6 : 12
+            spacing: 6
             TabBar {
                 id: tabs
                 Layout.fillWidth: true
@@ -547,20 +571,22 @@ MuseScore {
                 ScrollBar.vertical.policy: contentHeight > height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
                 ColumnLayout {
                     width: scroller.availableWidth
-                    spacing: 12
+                    spacing: 6
                     ColumnLayout {
                         visible: !root.turbo
                         Layout.fillWidth: true
                         spacing: 2
                         RowLayout {
-                            Label { text: "Apply to" }
+                            spacing: 12
                             RadioButton {
                                 id: selectionOnly
+                                padding: 0
                                 text: "Selection"
                                 checked: true
                             }
                             RadioButton {
                                 id: entireScore
+                                padding: 0
                                 text: "Entire score"
                                 onCheckedChanged: root.loadScore()
                             }
@@ -573,12 +599,14 @@ MuseScore {
                             visible: !root.issue
                             text: entireScore.checked ? (root.natural ? "All unpitched percussion staves" : "All staves and voices")
                                 : root.scope ? root.scope.label + (root.scope.linked && !root.accents ? " + linked staves" : "")
-                                : "Select measures in the score, or choose Entire score."
+                                : "Select measures, or choose Entire score."
                         }
                     }
                     ColumnLayout {
                         visible: !!root.mapWarning
                         Layout.fillWidth: true
+                        // Keep it clear of the outer scroll bar.
+                        Layout.rightMargin: 14
                         Label {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
@@ -595,8 +623,6 @@ MuseScore {
                             id: detailsView
                             visible: detailsButton.visible && detailsButton.checked
                             Layout.fillWidth: true
-                            // Keep its scroll bar clear of the outer one.
-                            Layout.rightMargin: 14
                             Layout.preferredHeight: 120
                             ScrollBar.vertical.policy: contentHeight > height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
                             TextArea {
@@ -615,40 +641,35 @@ MuseScore {
                         visible: root.stems
                         enabled: !root.issue
                         Layout.fillWidth: true
-                        RadioButton { text: "Stems up"; checked: true }
-                        RadioButton { id: down; text: "Stems down" }
-                        RadioButton { id: autoStems; text: "Automatic (MuseScore default)" }
-                        Label {
-                            Layout.fillWidth: true
-                            wrapMode: Text.Wrap
-                            text: "Includes beamed notes and grace notes, with or without stickings. Stems up and Stems down also set automatic stems. Automatic returns stems to MuseScore's own placement."
+                        RowLayout {
+                            spacing: 12
+                            RadioButton { text: "Up"; Accessible.name: "Stems up"; padding: 0; checked: true }
+                            RadioButton { id: down; text: "Down"; Accessible.name: "Stems down"; padding: 0 }
+                            RadioButton { id: autoStems; text: "Automatic"; Accessible.name: "Automatic stems"; padding: 0 }
                         }
+                        Hint { text: "Includes beamed notes and grace notes, with or without stickings. Up and Down also set automatic stems. Automatic returns stems to MuseScore's own placement." }
                     }
                     ColumnLayout {
                         visible: root.accents
                         enabled: !root.issue
                         Layout.fillWidth: true
-                        RadioButton { text: "All above staff"; checked: true }
-                        RadioButton { id: below; text: "All below staff" }
-                        RadioButton { id: autoAnchor; text: "Automatic (MuseScore default)" }
-                        Label {
-                            Layout.fillWidth: true
-                            wrapMode: Text.Wrap
-                            text: "Includes accents, marcatos, staccatos, tenutos and their combinations, on grace notes too, with or without stickings. MuseScore keeps staccatos and tenutos close to the note, so they can sit inside the staff. Automatic returns marks to MuseScore's own placement."
+                        RowLayout {
+                            spacing: 12
+                            RadioButton { text: "Above"; Accessible.name: "All above staff"; padding: 0; checked: true }
+                            RadioButton { id: below; text: "Below"; Accessible.name: "All below staff"; padding: 0 }
+                            RadioButton { id: autoAnchor; text: "Automatic"; Accessible.name: "Automatic position"; padding: 0 }
                         }
+                        Hint { text: "Moves accents, marcatos, staccatos, tenutos and their combinations, on grace notes too, with or without stickings. Staccatos and tenutos stay close to the note, so they can sit inside the staff. Automatic returns marks to MuseScore's own placement." }
                     }
                     ColumnLayout {
                         visible: root.natural
                         enabled: !root.issue
                         Layout.fillWidth: true
-                        Label {
-                            Layout.fillWidth: true
-                            wrapMode: Text.Wrap
-                            text: "Writes R or L on every note from its place in the beat. Rests and missing notes never shift the hands."
-                        }
+                        Hint { text: "Writes R or L on every note from its place in the beat. Rests and missing notes never shift the hands. Tied notes and grace notes get no sticking." }
                         GridLayout {
-                            columns: 2
-                            columnSpacing: 16
+                            columns: 4
+                            columnSpacing: 12
+                            rowSpacing: 2
                             Repeater {
                                 model: ["1 e & a", "R L R L", "1 trip let", "R L R", "1 e a", "R L L", "1 &", "R R"]
                                 delegate: Label {
@@ -661,13 +682,9 @@ MuseScore {
                         }
                         CheckBox {
                             id: replaceBox
+                            padding: 0
                             text: "Replace existing stickings"
                             onCheckedChanged: root.notice = ""
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            wrapMode: Text.Wrap
-                            text: "Tied notes and grace notes get no sticking."
                         }
                     }
                     ColumnLayout {
@@ -738,7 +755,7 @@ MuseScore {
                     ColumnLayout {
                         visible: root.tab === 0
                         Layout.fillWidth: true
-                        spacing: 4
+                        spacing: 2
                         enabled: !root.issue
                         Repeater {
                             id: modeChoices
@@ -749,7 +766,8 @@ MuseScore {
                                 required property int index
                                 required property string modelData
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 48
+                                Layout.preferredHeight: 34
+                                padding: 0
                                 text: modelData
                                 checked: root.mode === index
                                 onClicked: root.mode = index
@@ -762,19 +780,20 @@ MuseScore {
                                         delegate: Column {
                                             required property int index
                                             readonly property bool accent: index === 0 || index === 3
-                                            width: 36
+                                            width: 24
                                             Label {
                                                 anchors.horizontalCenter: parent.horizontalCenter
                                                 text: parent.accent ? ">" : " "
                                                 font.bold: true
-                                                font.pixelSize: 12
+                                                font.pixelSize: 11
+                                                height: 11
                                             }
                                             Label {
                                                 anchors.horizontalCenter: parent.horizontalCenter
                                                 text: ["RLRL", "rlrl", "RlrL", "RLRL"][choice.index][index]
                                                 font.pixelSize: choice.index === 3 && parent.accent
-                                                    ? (root.validation || !root.base || !root.extra ? 18 : Math.min(28, 16 * (1 + root.extra / root.base))) : 16
-                                                height: 30
+                                                    ? (root.validation || !root.base || !root.extra ? 17 : Math.min(22, 15 * (1 + root.extra / root.base))) : 15
+                                                height: 23
                                                 verticalAlignment: Text.AlignVCenter
                                             }
                                         }
@@ -782,52 +801,55 @@ MuseScore {
                                 }
                             }
                         }
-                        Label {
-                            visible: root.mode >= 2
-                            text: "Regular accents (>) and marcatos (^) count."
+                        Hint {
+                            text: root.mode < 2 ? "Accents make no difference."
+                                : "Accents (>) and marcatos (^) " + (root.mode === 2 || root.validation ? "count."
+                                    : "will be " + (root.base + root.extra).toFixed(1) + " pt.")
                         }
-                        ToolSeparator { orientation: Qt.Horizontal; Layout.fillWidth: true }
-                        CheckBox {
-                            id: resizeBox
-                            visible: root.mode !== 3
-                            text: "Set a common text size"
-                        }
+                        // Always the same height, so that no choice moves the buttons.
                         RowLayout {
                             Layout.fillWidth: true
-                            visible: root.resizeText
-                            Label { text: "Base (pt)" }
+                            CheckBox {
+                                id: resizeBox
+                                visible: root.mode !== 3
+                                padding: 0
+                                text: "Set a common text size"
+                            }
+                            Label { visible: root.mode === 3; text: "Base" }
                             TextField {
                                 id: baseField
                                 property var enteredSize: null
+                                enabled: root.resizeText
                                 text: enteredSize === null ? (root.mode === 3 ? "9" : "10") : enteredSize
                                 onTextEdited: enteredSize = text
                                 Accessible.name: "Base size in points"
-                                Layout.preferredWidth: 70
+                                Layout.preferredWidth: 48
+                                Layout.preferredHeight: 28
                                 selectByMouse: true
                             }
+                            Label { text: "pt" }
                             Item { Layout.fillWidth: true }
-                            Label { visible: root.mode === 3; text: "Accent increase (pt)" }
+                            Label { visible: root.mode === 3; text: "Accents +" }
                             TextField {
                                 id: extraField
                                 visible: root.mode === 3
                                 text: "1"
                                 Accessible.name: "Accent increase in points"
                                 selectByMouse: true
-                                Layout.preferredWidth: 70
+                                Layout.preferredWidth: 48
+                                Layout.preferredHeight: 28
                             }
-                        }
-                        Label {
-                            visible: root.mode === 3 && !root.validation
-                            text: "Accented letters will be " + (root.base + root.extra).toFixed(1) + " pt."
+                            Label { visible: root.mode === 3; text: "pt" }
                         }
                     }
                 }
             }
             Label {
+                id: message
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 visible: text.length > 0
-                text: root.issue || root.validation || (root.turbo ? "" : root.notice) || (root.turbo || root.needsRange || root.rows.length ? "" :
+                text: root.issue || [root.turbo ? "" : root.notice, root.validation].filter(Boolean).join("\n") || (root.turbo || root.needsRange || root.rows.length ? "" :
                     root.natural ? (entireScore.checked ? "No unpitched percussion found. Select the notes instead." : "No notes found.") :
                     root.stems ? "No stems found." : root.accents ? "No accents, marcatos, staccatos or tenutos found." : "No stickings found. Select a note and choose Add → Text → Sticking.")
                 font.bold: true
@@ -836,11 +858,12 @@ MuseScore {
                 id: previewLabel
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                visible: !!root.preview && !root.showingResult
+                // Keeps its line without a range, so that selecting does not move the buttons.
+                visible: !root.turbo && !root.showingResult && (!!root.preview || !message.visible)
                 text: {
                     var p = root.preview
-                    if (!p) return ""
-                    var lines = [p.changes.length + " to change   ·   " + p.unchanged + " unchanged   ·   " + p.skipped + " skipped"]
+                    if (!p) return " "
+                    var lines = [p.changes.length + " to change · " + p.unchanged + " unchanged · " + p.skipped + " skipped"]
                     for (var reason in p.reasons) {
                         // Expected exclusions are already in the skipped count.
                         if (reason === "No matching chord" || reason === "Unsupported sticking text or formatting")
@@ -856,21 +879,27 @@ MuseScore {
                 Layout.fillWidth: true
                 Button {
                     id: undoButton
+                    Layout.preferredWidth: 64
+                    Layout.preferredHeight: 30
                     text: "Undo"
                     enabled: root.applied.length > 0
                     onClicked: root.undoApply()
                 }
                 Item { Layout.fillWidth: true }
                 Button {
+                    Layout.preferredWidth: 64
+                    Layout.preferredHeight: 30
                     text: root.hasApplied || root.issue ? "Close" : "Cancel"
                     onClicked: quit()
                 }
                 Button {
                     id: applyButton
+                    Layout.preferredWidth: 80
+                    Layout.preferredHeight: 30
                     visible: !root.issue
                     enabled: !!root.preview && root.preview.changes.length > 0
                     text: "Apply"
-                    highlighted: true
+                    highlighted: enabled
                     onClicked: root.applyStyle()
                 }
             }

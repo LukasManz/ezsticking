@@ -48,6 +48,24 @@ test("note the size in text that MuseScore leaves alone, as on hidden staves", (
     }
 })
 
+test("resizing may reorder nested formatting, but not lose any", () => {
+    for (const [written, ok] of [['<b><i><font size="12.5"/>R</i></b>', true], ['<b><font size="12.5"/>R</b>', false],
+                                 ['<b></b><i></i><font size="12.5"/>R', false], ['<i><b></i></b><font size="12.5"/>R', false]]) {
+        const element = { text: "<i><b>r</b></i>", get fontSize() { return 12.5 }, set fontSize(size) { this.text = written } }
+        const run = () => apply(score(), [{ element, text: "<i><b>R</b></i>", size: 12.5 }])
+        if (ok) assert.equal(run(), 1)
+        else assert.throws(run, /could not update a sticking/)
+    }
+    // Only the last font face counts.
+    for (const [face, ok] of [["Times", true], ["Arial", false]]) {
+        const text = '<font face="Arial"/><font face="Times"/>R'
+        const element = { text, get fontSize() { return 12.5 }, set fontSize(size) { this.text = `<font size="12.5"/><font face="${face}"/>R` } }
+        const run = () => apply(score(), [{ element, text, size: 12.5 }])
+        if (ok) assert.equal(run(), 1)
+        else assert.throws(run, /could not update a sticking/)
+    }
+})
+
 test("accept a matching inline tag automatically inserted by MuseScore", () => {
     const host = score()
     const element = {

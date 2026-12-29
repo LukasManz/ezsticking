@@ -12,7 +12,7 @@ EzSticking 0.6.0 restyles native percussion stickings, sets stem direction or po
 
 ## Type stickings with one key per note
 
-1. Open the full score and choose **Plugins → EzSticking**. The **Turbo** page opens in a small window at the top left, over the palettes.
+1. Open the full score and choose **Plugins → EzSticking**. The **Turbo** page opens in a small window at the top left, over the palettes. The other pages keep that width and only change the height.
 2. Click a note in the score. Typing starts there at once.
 3. Type **R** and **L**. Each letter is written in the case you type and moves on to the next note.
 
@@ -47,7 +47,7 @@ The **Natural** page gives every note the hand that belongs to its place in the 
 
 Rests and missing notes never shift the hands, and a selection can start anywhere in a bar. Tied notes and grace notes get no sticking. Notes that already have a sticking keep it, unless you check **Replace existing stickings**. A sticking that already names the right hand counts as unchanged, whatever its case or size. Notes whose linked staves have different stickings are skipped.
 
-- **32nds and faster** alternate within their half beat: 32nds are R L R L.
+- **32nds and faster** alternate within their half beat: 32nds are R L R L. Notes shorter than a 256th share the hand of their 256th.
 - **Other tuplets** alternate from their first note. Duplets and quadruplets count like 1 & and 1 e & a.
 - **6/8, 9/8, 12/8** and other meters in threes count like triplets: R L R per beat, or R L R L R L for 16ths. In **2/2** the eighths are 1 e & a.
 - **A pickup bar** counts backwards from the bar line, so a single 16th pickup is an "a": L.
@@ -64,15 +64,15 @@ The three formatting tabs use the same range, including all voices and partial m
 
 ## Set stems up or down
 
-Open the full score and choose **Plugins → EzSticking → Stems**. Choose **Stems up**, **Stems down** or **Automatic (MuseScore default)**, review the count and click **Apply**. One Undo restores the previous directions.
+Open the full score and choose **Plugins → EzSticking → Stems**. Choose **Up**, **Down** or **Automatic**, review the count and click **Apply**. One Undo restores the previous directions.
 
-This tab works even without stickings and leaves all text alone. It counts one stem per chord, including grace notes and beamed notes. Rests and stemless chords are excluded. If a beam crosses the selection boundary, the preview counts its selected stems as skipped. Select the whole beam to change it. The two chords of a two-note tremolo share a stem side, so select both to change them. Beams between two staves are always skipped. **Stems up** and **Stems down** make automatic directions explicit, even when a stem already points the chosen way. **Automatic** clears explicit stem and beam directions, including ones set by hand, so MuseScore decides again.
+This tab works even without stickings and leaves all text alone. It counts one stem per chord, including grace notes and beamed notes. Rests and stemless chords are excluded. If a beam crosses the selection boundary, the preview counts its selected stems as skipped. Select the whole beam to change it. The two chords of a two-note tremolo share a stem side, so select both to change them. Beams between two staves are always skipped. **Up** and **Down** make automatic directions explicit, even when a stem already points the chosen way. **Automatic** clears explicit stem and beam directions, including ones set by hand, so MuseScore decides again.
 
 ## Put accents and other articulations above or below the staff
 
-Open the full score and choose **Plugins → EzSticking → Accents**. Choose **All above staff**, **All below staff** or **Automatic (MuseScore default)**, review the count and click **Apply**. One Undo restores the previous positions.
+Open the full score and choose **Plugins → EzSticking → Accents**. Choose **Above**, **Below** or **Automatic**, review the count and click **Apply**. One Undo restores the previous positions.
 
-This tab works even without stickings. It moves accents (**>**), marcatos, staccatos, tenutos and their combinations, in every voice and on grace notes. Other articulations, such as staccatissimo, stay in place. MuseScore keeps staccatos and tenutos close to the note, so they can sit above or below it inside the staff. **All above staff** and **All below staff** make automatic positions explicit, so marks stay put if you flip stems later. **Automatic** clears those positions, including ones set by hand, so MuseScore decides again. Manual offsets stay.
+This tab works even without stickings. It moves accents (**>**), marcatos, staccatos, tenutos and their combinations, in every voice and on grace notes. Other articulations, such as staccatissimo, stay in place. MuseScore keeps staccatos and tenutos close to the note, so they can sit above or below it inside the staff. **Above** and **Below** make automatic positions explicit, so marks stay put if you flip stems later. **Automatic** clears those positions, including ones set by hand, so MuseScore decides again. Manual offsets stay.
 
 ## Style stickings
 

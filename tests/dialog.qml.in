@@ -147,6 +147,25 @@ function testDialog() {
         tabs.currentIndex = 1
         check(!applyButton.enabled && preview.skipped === 1
               && previewLabel.text.indexOf("Beam extends outside") >= 0, "cut beam")
+        // Joining a beam after the preview must not record an empty Apply.
+        var second = curScore.firstSegment().next
+        while (!second.elementAt(0) || second.tick !== 240) second = second.next
+        function join(mode) {
+            curScore.startCmd("Beam")
+            second.elementAt(0).beamMode = mode
+            curScore.endCmd()
+        }
+        join(Beam.BEGIN)
+        loadScore()
+        check(preview.changes.length === 1 && !preview.skipped, "single note before joining " + previewLabel.text)
+        join(Beam.AUTO)
+        applyButton.clicked()
+        check(!hasApplied && !applied.length && notice.indexOf("Review") > 0 && preview.skipped === 1 && !applyButton.enabled, "beam joined after the preview")
+        join(Beam.BEGIN)
+        returned()
+        check(preview.changes.length === 1 && applyButton.enabled, "beam broken while away")
+        join(Beam.AUTO)
+        returned()
         selectBlock(0, 960, 0, 1)
         selectionTimer.triggered()
         check(preview.changes.length === 4 && !preview.skipped, "complete beam")
@@ -243,7 +262,7 @@ function testDialog() {
     }
 
     var fixedHeight = root.height
-    check(!undoButton.enabled && fixedHeight === 560, "nothing to undo, fixed height")
+    check(!undoButton.enabled && root.width === 300 && fixedHeight < 400, "nothing to undo, compact Style page " + fixedHeight)
     modeChoices.itemAt(3).clicked()
     var original = undoBefore = stickingState()
     applyButton.clicked()
@@ -314,6 +333,9 @@ function testDialog() {
         baseField.text = value
         check(validation && !applyButton.enabled, "invalid base " + value)
     }
+    notice = "Undo feedback"
+    check(message.text.indexOf(notice) === 0 && message.text.indexOf(validation) > 0, "invalid sizes hide no message")
+    notice = ""
     baseField.text = "11.2"
     extraField.text = "0"
     check(validation && !applyButton.enabled, "invalid increase")
