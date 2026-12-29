@@ -230,18 +230,17 @@ function stems(score, scope) {
         var row = { element: chord, tick: tick, track: track, direction: chord.stemDirection,
                     beamDirection: beam ? beamDirection(beam, chord) : null, beamSpan: null, tremoloSpan: null, crossStaff: false }
         if (beam) flagCrossing(beam, chord, row, isGrace ? "grace" + track : track)
+        // Both chords of a two-note tremolo share it, and their stem side,
+        // even if one of them has no stem.
+        var tremolo = scope && chord.tremoloTwoChord
+        var first = tremolo && tremolos[track]
+        if (first && tremolo.is(first.tremolo))
+            row.tremoloSpan = first.row.tremoloSpan = [{ tick: first.row.tick, track: track }, { tick: tick, track: track }]
+        if (tremolo) tremolos[track] = { tremolo: tremolo, row: row }
         // Count one stem per chord, including chords without sticking text.
         if (!hasStem(chord)) return
         if (beam && inScope(row, scope)) row.beamSpan = beamSpan(beam)
         rows.push(row)
-
-        // Both chords of a two-note tremolo share it, and their stem side.
-        var tremolo = scope && chord.tremoloTwoChord
-        if (!tremolo) return
-        var first = tremolos[track]
-        if (first && tremolo.is(first.tremolo))
-            row.tremoloSpan = first.row.tremoloSpan = [{ tick: first.row.tick, track: track }, { tick: tick, track: track }]
-        tremolos[track] = { tremolo: tremolo, row: row }
     }
     for (var segment = score.firstSegment(); segment; segment = segment.next) {
         for (var track = 0; track < score.ntracks; ++track) {
@@ -280,16 +279,22 @@ function accents(score) {
         var marks = chord.articulations
         if (!marks || typeof marks.length !== "number")
             throw new Error("Accent position is unavailable. This MuseScore version does not expose articulations.")
+        var start = rows.length
         for (var i = 0; i < marks.length; ++i) {
             var mark = marks[i]
             var known = typeof mark.symbol === "number"
             if (known && symbols.indexOf(mark.symbol) < 0) continue
             var readable = known && typeof mark.articulationAnchor === "number"
                     && typeof mark.direction === "number"
-            rows.push({ element: mark, tick: tick, track: track,
-                        anchor: readable ? mark.articulationAnchor : null,
-                        glyph: readable ? mark.direction : null,
-                        reason: readable ? "" : "Cannot read articulation" })
+            // Undoing a deletion puts a mark last. Sort by kind, above and
+            // below alike, so that the score still compares as unchanged.
+            var kind = symbols.indexOf(mark.symbol) >> 1
+            var at = rows.length
+            while (at > start && rows[at - 1].kind > kind) --at
+            rows.splice(at, 0, { element: mark, tick: tick, track: track, kind: kind,
+                                 anchor: readable ? mark.articulationAnchor : null,
+                                 glyph: readable ? mark.direction : null,
+                                 reason: readable ? "" : "Cannot read articulation" })
         }
     }
     for (var segment = score.firstSegment(); segment; segment = segment.next) {

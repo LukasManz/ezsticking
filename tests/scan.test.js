@@ -32,6 +32,13 @@ test("every supported articulation is positioned and others are ignored", () => 
     assert.equal(result.skipped, 0)
 })
 
+test("marks keep their order when MuseScore restores a deleted one last", () => {
+    const { accents } = load(ids())
+    const accent = mark({ symbol: 101 }), marcato = mark({ symbol: 102 })
+    for (const marks of [[accent, marcato], [marcato, accent]])
+        assert.deepEqual(Array.from(accents(score(marks)), row => row.element), [accent, marcato])
+})
+
 for (const name of NAMES) {
     test("missing " + name + " disables accent position by name", () => {
         const symbols = ids()
@@ -321,6 +328,10 @@ test("both chords of a two-note tremolo share a span", () => {
     assert.deepEqual(plain(Array.from(stems(host, scope), row => row.tremoloSpan && row.tremoloSpan.map(m => m.tick))),
         [[0, 480], null, [0, 480], [960, 1440], [960, 1440]])
     assert.ok(stems(host, null).every(row => row.tremoloSpan === null))
+
+    // The stemless second chord has no row, but still ties the first to it.
+    const bare = tracks({ items: { 0: half(1) } }, { items: { 0: chord({ tremoloTwoChord: half(1).tremoloTwoChord, noStem: true }) } })
+    assert.deepEqual(plain(Array.from(stems(bare, scope), row => row.tremoloSpan.map(m => m.tick))), [[0, 480]])
 })
 
 test("stems on hidden staves count by duration, since none are drawn", () => {

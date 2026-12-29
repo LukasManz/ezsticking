@@ -42,7 +42,8 @@ function handAt(context, at) {
     }
     while (slot > SMALLEST && context.onsets.some(between)) slot /= 2
     var first = context.parent ? handAt(context.parent, context.start) : 0
-    return (first + Math.round((at - from) / slot)) % 2
+    // Notes finer than the smallest slot share its hand.
+    return (first + Math.floor((at - from + Math.min(SLACK, slot / 2)) / slot)) % 2
 }
 
 // Tied noteheads are not struck again. One new notehead is enough.

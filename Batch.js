@@ -70,6 +70,19 @@ function recordMembers(beam, direction) {
     }
 }
 
+// Resizing can also reorder nested tags, like <i><b> to <b><i>, and drop a
+// font face that a later one replaces.
+function sameText(one, other) {
+    function parts(text) {
+        text = text.replace(/<font face="[^"]*"\s*\/>(?=[\s\S]*<font face=)/g, "")
+        var hand = text.search(/[RLrl](?=(?:\s|<\/[bius]>)*$)/)
+        return [text.replace(/<[^>]*>/g, "")].concat([text.slice(0, hand), text.slice(hand)].map(function(side) {
+            return (side.match(/<[^>]*>/g) || []).sort().join("")
+        })).join("|")
+    }
+    return parts(one) === parts(other)
+}
+
 function stickingMatches(element, change) {
     var actual = element.text
     if (typeof actual !== "string") return false
@@ -79,7 +92,7 @@ function stickingMatches(element, change) {
     actual = actual.replace(/<font size="([0-9.]+)"\s*\/>/, function(tag, size) {
         return Math.abs(Number(size) - change.size) <= 0.001 ? "" : tag
     })
-    return actual === change.text && Math.abs(element.fontSize - change.size) <= 0.001
+    return sameText(actual, change.text) && Math.abs(element.fontSize - change.size) <= 0.001
 }
 
 // Compare a fresh scan with the edit, since layout inside endCmd can still

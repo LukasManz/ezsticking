@@ -239,7 +239,56 @@ CASES = {
         undoTurbo("redo")
         type("L")
         check(atEnd && letters() === "rR", "redo " + letters())
+        // A redo with nothing left to redo changes nothing.
+        undoTurbo("redo")
+        type("L")
+        check(atEnd && letters() === "rR", "empty redo " + letters())
         """),
+    # The same counts can stand for other stems once the beams change.
+    "beamswap": (
+        chord() + chord(MID) + chord("<BeamMode>begin</BeamMode>") + chord(MID) + REST, """
+        function beams(modes) {
+            curScore.startCmd("Beams")
+            chords().forEach(function(c, i) { c.beamMode = modes[i] })
+            curScore.endCmd()
+        }
+        beams([Beam.NONE, Beam.NONE, Beam.BEGIN, Beam.MID])
+        tabs.currentIndex = 1
+        select(240, 720, 0, 1)
+        check(preview.changes.length === 1 && preview.skipped === 1, "start " + previewLabel.text)
+        beams([Beam.BEGIN, Beam.MID, Beam.NONE, Beam.NONE])
+        applyButton.clicked()
+        check(!hasApplied && notice.indexOf("Review") > 0 && preview.changes.length === 1 && directions() === "0000", "review again")
+        applyButton.clicked()
+        check(showingResult && directions() === "0010", "the previewed stem " + directions())
+        """),
+    # Turbo's own moves are not a new selection, but another note of the chord is.
+    "turboseen": (
+        GRACE + "<Chord><durationType>half</durationType><Note><pitch>38</pitch><tpc>16</tpc></Note>"
+        "<Note><pitch>40</pitch><tpc>18</tpc></Note></Chord>" + chord(kind="half"), """
+        function pick(note) {
+            curScore.startCmd("Click a note")
+            curScore.selection.select(note)
+            curScore.endCmd()
+        }
+        function poll() { followSelection(); return typing }
+        var notes = chords()[0].notes
+        tabs.currentIndex = 3
+        pick(notes[0])
+        check(poll(), "starts")
+        typeKey({ key: 0, text: "R", modifiers: 0, isAutoRepeat: false, matches: function() { return false } })
+        startButton.forceActiveFocus()
+        check(!poll(), "leaving right after a letter stays stopped")
+        pick(notes[0])
+        check(poll(), "starts again")
+        stopTurbo("")
+        check(!poll(), "stopped")
+        pick(notes[1])
+        check(poll(), "another note of the same chord starts")
+        stopTurbo("")
+        pick(chords()[0].graceNotes[0].notes[0])
+        check(poll(), "its grace note starts")
+        """, "pitched"),
     # One undo command, and every replaced sticking comes back.
     "naturalundo": (
         sticking("<b>l</b>") + chord() + sticking("R") + sticking("x") + sticking("l") + chord() + chord() + chord() + REST, """
