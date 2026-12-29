@@ -42,6 +42,10 @@ Branch `docs`. Claude leads, GPT-6.3 Astra writes the questions and checks facts
 - The percussion panel opens when note input starts (**N**) with a percussion note selected. Its button is **Customize kit**, and the dialog has **Load…**, **Save as…**, **Apply**, **Cancel** and **OK**.
 - Drum map recovery: with a swapped map, **Customize kit → Load… → OK** restored the map, the notes stayed on their lines and the warning went away. With **Cancel** instead of **OK** the warning also went away, but because the notes had moved to the wrong lines.
 - While a drum map conflict is shown, Turbo does not start typing.
+- A score already saved with a wrong map shows no warning. Loading the original `.drm` and **OK** brought back the lines, noteheads and the missing sound.
+- Typing the old staff line in **Customize kit** and **OK** also works when only lines differ.
+- Space right after Esc restarts Turbo. Return and Enter do not.
+- Selecting with a click and Shift+click works. The fixes for linked stickings and linked stems work. Held Space and arrows repeat.
 - The **?** button: same corner on all five pages, by click, Space and Enter. `tests/docs.py` repeats this. The real link opened in the browser once (404 until Pages is on).
 
 ## Decisions
@@ -60,14 +64,26 @@ Branch `docs`. Claude leads, GPT-6.3 Astra writes the questions and checks facts
 - [x] "?" button and its test
 - [x] 107 questions by Astra, before the outline: `qa/docs/questions.md`, key in `qa/docs/answers.md`
 - [x] Site builds, screenshots
-- [ ] Pages written
-- [ ] Fact-check by Astra
-- [ ] Cold reader
-- [ ] README shortened, all tests run
+- [x] Pages written
+- [x] Fact-check by Astra: every page, then two rechecks. `qa/docs/factcheck.md`
+- [x] Cold reader: all 107 questions in `qa/docs/cold-answers.md`, weak spots asked again after the fixes
+- [x] README shortened
+- [x] All Node tests and all nine Python tests in the README pass
 
 ## Bugs and mismatches found
 
 - In MuseScore's light theme the names of the four unselected tabs, and **Start**, are white on light grey and hard to read. Seen after switching the theme with the window open. Not caused by the "?".
 - No control in the window except the "?" can be reached with the Tab key, because MuseScore takes the key.
 - README said **Plugins → EzSticking**. The entry is inside **Composing/arranging tools**.
+- Turbo can miss note input and start typing during it.
+- After Undo and Redo on the last Turbo note, the overwrite protection can be gone if the edit only removed a duplicate sticking.
+- Natural counts finer than 256ths inside tuplets and can give wrong hands there (`handAt` in `Natural.js`).
+- Undo of a stem change can, rarely, lose a stem direction set by hand. Already in `qa/REPORT.md`.
+- None of these are fixed here, because the docs work may not change plugin behavior.
 - More in the "Mismatches" and "Suspected bugs" sections of `qa/docs/answers.md`.
+
+## Open problems
+
+- Not run: Windows, Linux, other MuseScore versions, a second monitor, two open scores, Undo after autosave, a real non-Latin keyboard, a commercial sound that is really missing, the **Edit shortcut** dialog and the public site.
+- `main` on GitHub is already 0.6.0, so the version does not tell users whether they have the "?" build. Raise it before a release.
+- The repository has no licence file and no releases. The docs tell users to download the source.

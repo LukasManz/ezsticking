@@ -105,3 +105,7 @@ Q104. [OK] MuseScore redraws the notes only at the next edit. (drum-map#Why the 
 Q105. [MISSING] Do not save, copy the file, click a note, N, Customize kit, Load… the .drm, OK (not Cancel), check notes; without a file, type staff lines by hand. (drum-map#Fix the drum map) Missing: what to do without a .drm if the list says "notehead would change" or "missing from the map", and what to do if I already saved.
 Q106. [OK] No to both: it never changes the map and can miss a changed symbol on the same line. (drum-map#What is not detected; limits#Drum maps)
 Q107. [OK] EzSticking cannot read what it needs from this MuseScore version, so it blocks edits; loading a kit does not help, check the version. (drum-map#"This MuseScore version does not expose drum maps")
+
+## Later rounds
+
+After the fixes, new cold readers got the weak spots again. Round 2: 15 questions, 9 OK, 6 HARD, 0 missing. Round 3: 23 questions, 21 OK, 2 HARD, 0 missing. The two left (Q36: two stickings on one note in Style, Q105: saved while the notes still look right) were then answered in style.md and drum-map.md.

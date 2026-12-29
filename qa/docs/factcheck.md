@@ -70,6 +70,10 @@ The visible options and buttons, error and status messages, variable warning fra
 
 **Summary** — 16 pages, 107 questions, 27 referenced images, 19 grouped findings across 12 pages. All nine requested test groups exercised. Three of four suspected behaviors reproduced, with h4 not reproduced.
 
+## Recheck after the final check
+
+Astra rechecked the corrections: A–L and Q100 all resolved. One error was left, the "already saved" steps in drum-map.md did not say to reopen EzSticking before looking for the warning. Fixed.
+
 ## Final check
 
 Reviewed all 16 complete pages and README.md at 4a74f7d, including the changes since bf2e41c. Checked the QML, all five JS modules, test harnesses, PLAN.md and the supplied 4.7.8 host results. All 175 Node tests passed. No new GUI runs. The reported saved-score test supports drum-map.md:81. Loading the original kit and confirming with OK also restored the missing sound.

@@ -80,12 +80,14 @@ Close the score without saving. Open it again and repeat the steps with **OK**.
 
 ### You already saved the score with the wrong drum map
 
-The notes look wrong, but EzSticking shows no warning, because the notes and the wrong map match. **Show details** is not there either.
+**If the warning still appears,** the notes keep their old lines in the file. Follow [Fix the drum map](#fix-the-drum-map) as usual.
+
+**If there is no warning and the notes look wrong,** they have moved. EzSticking is silent because the notes and the wrong map match. **Show details** is not there either.
 
 1. Close EzSticking. Otherwise clicking a note can start Turbo, and Turbo catches the **N** key.
 2. Click a note of the drums that look wrong.
 3. Do steps 3 to 7 of [Fix the drum map](#fix-the-drum-map) with the original `.drm` file. The notes go back to their lines and noteheads.
-4. Save when the notes look right and EzSticking shows no warning.
+4. Press **Esc** to leave note input, then open EzSticking again. Save when the notes look right and EzSticking shows no warning.
 
 If you have no `.drm` file, use an older copy of the score, or ask the person who made it for the file. Without either, EzSticking cannot tell you how the notes looked before.
 
@@ -104,8 +106,8 @@ Do this on a computer where the kit works, with the original sound installed. If
 EzSticking only compares the staff line and the type of notehead. It never changes the drum map or the notes.
 
 - If a custom notehead symbol changed but the staff line did not, there may be no warning. Check special noteheads yourself.
-- Notes with a fixed line in MuseScore are not compared with the map if the map has their sound.
-- A sound that is missing from the map gives a warning only if a note has a special type of notehead, or if it has no fixed line and does not sit on the top line.
+- A note can be fixed to one line in MuseScore, so that the map does not move it. Such a note is not compared with the map if the map has its sound.
+- A sound that is missing from the map does not always give a warning. There is none if its notes have a normal type of notehead and are fixed to a line or sit on the top line.
 - Other kit settings, such as names, shortcuts and stem directions, are not compared.
 - An instrument is not checked while all its staves are hidden.
 

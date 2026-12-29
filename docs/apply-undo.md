@@ -65,4 +65,4 @@ You can save and still undo afterwards. If you undo after saving, save again. Mu
 
 ## Cancel and Close
 
-Both only close the window. The button says **Cancel** at first and **Close** after an Apply or when there is a problem with the score. If you undo every Apply, it says **Cancel** again. Everything you applied and every letter you typed in Turbo stays in the score.
+Both only close the window. (The Turbo page has neither: use the window's own close button.) The button says **Cancel** at first and **Close** after an Apply or when there is a problem with the score. If you undo every Apply, it says **Cancel** again. Everything you applied and every letter you typed in Turbo stays in the score.

@@ -115,6 +115,8 @@ These do not count:
 
 Style only changes stickings made with **Add → Text → Sticking**, Turbo or Natural. It ignores lyrics, fingerings and staff text, even if they say R or L. If there is nothing else, you see "No stickings found. Select a note and choose Add → Text → Sticking."
 
+If a note has two separate stickings, Style changes each of them.
+
 Skipped stickings stay as they are. They are counted after "skipped".
 
 | What is skipped | Reason shown | What to do |
