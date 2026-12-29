@@ -29,7 +29,7 @@ Numbers, staff names and measures in the examples are different in your score.
 - Go to **Home → Plugins**, click **Reload plugins** and look under **Disabled**. Click EzSticking, then **Enable**.
 - If it is not there, check that all six files are together in one folder in the right place. See [Install](install.md).
 
-**You choose it and nothing opens.** MuseScore's **Home** tab is probably showing. Go to the score, then choose EzSticking again.
+**You choose it and nothing opens.** MuseScore's **Home** tab is probably showing, or the window is already open. Go to the score and look at the top left, then choose EzSticking again.
 
 **The window has disappeared.** It opens at the top left of MuseScore, over the left panel. Choosing it again while it is open does not open a second one.
 
@@ -89,7 +89,7 @@ Nothing was edited. The score or your selection was different from the preview. 
 
 ### "No changes made. Resolve the percussion warning above first."
 
-Nothing was edited, because the drum map does not match the notes. Follow [Fix the drum map](drum-map.md#fix-the-drum-map).
+Nothing was edited. Usually the drum map does not match the notes: follow [Fix the drum map](drum-map.md#fix-the-drum-map). If the warning starts with "This MuseScore version does not expose", see [MuseScore version messages](#musescore-version-messages).
 
 ### "The edit was applied, but the score does not match the preview. Review the score and use Undo if needed. The counts now show the current score."
 
@@ -99,24 +99,33 @@ The edit is in the score, but something came out differently. Look at the passag
 
 The edit is in the score, but EzSticking could not read the score afterwards. A second line gives the cause. Look at the passage. If it is wrong, click the score and use MuseScore's own Undo. The **Undo** button in the window is grey in this case.
 
-### "MuseScore could not…"
+### "MuseScore could not update a sticking."
 
-MuseScore refused one change. EzSticking then cancels that whole edit, so it does not stay half done. Check the score, select the passage again and retry.
+MuseScore refused one change on the Style page. EzSticking then cancels that whole edit, so it does not stay half done. Check the score, select the passage again and retry. If it keeps happening, [report it](report-a-bug.md).
 
-| Message | Page |
-| --- | --- |
-| "MuseScore could not update a sticking." | Style |
-| "MuseScore could not update a stem." | Stems |
-| "MuseScore could not move an articulation." | Accents. An articulation is a playing mark such as an accent or a staccato dot. |
-| "MuseScore could not update the sticking." | Turbo, Natural |
-| "MuseScore could not find the note." | Turbo, Natural |
-| "MuseScore could not select the note." | Turbo |
+### "MuseScore could not update a stem."
 
-In Turbo, typing stops when this happens. Check the last letter, then click a single note to go on. If it keeps happening, [report it](report-a-bug.md).
+The same on the Stems page.
+
+### "MuseScore could not move an articulation."
+
+The same on the Accents page. An articulation is a playing mark such as an accent or a staccato dot.
+
+### "MuseScore could not update the sticking."
+
+The same in Natural, and in Turbo for one letter. In Turbo, typing stops. Check the last letter, then click a single note to go on.
+
+### "MuseScore could not find the note."
+
+As above, in Natural or Turbo. EzSticking could not reach the note to write on it.
+
+### "MuseScore could not select the note."
+
+Only in Turbo. Typing stops and the letter you just typed is not written. Check which note is highlighted, then click a single note to go on.
 
 ## Turbo does not type
 
-Turbo only types while its frame is thick and blue and shows a bold line such as "Typing: Snare Drum, m. 1".
+Turbo only types while its frame is thick and blue and shows a bold line such as "Typing: Snare Drum, m. 1". If the frame is thin, click a note.
 
 ### "Select one note in the score to start typing."
 
@@ -128,16 +137,16 @@ Click one notehead. A whole measure, several notes, a rest or a letter does not 
 
 ### "Last note reached. Press ← to go back."
 
-You have written the last note in this voice. More letters are ignored so that the last one is not replaced by mistake. To correct it, press **←** once, then type the right letter.
+You have written the last note in this voice. More letters are ignored so that the last one is not replaced by mistake. To correct it, press **←** once, then type the right letter. After Undo and Redo the message can be missing. The next letter then replaces the last one.
 
 ### Other causes
 
 | What you see | Why, and what to do |
 | --- | --- |
 | Clicking the same note after **Esc** does nothing | Turbo waits for a different note. Click another note, or click **Start**. |
-| Nothing starts while you enter notes | Turbo does not start by itself during note input. Leave note input, then click a note. |
+| Nothing starts while you enter notes | Turbo tries not to start by itself during note input. Leave note input, then click a note. |
 | A drum map warning | Typing is blocked until you [fix the drum map](drum-map.md#fix-the-drum-map). |
-| The frame is blue, but the letters do nothing | Your keyboard must produce the Latin letters R and L. Change the keyboard layout. |
+| The frame says "Typing:", but the letters do nothing | Your keyboard must produce the Latin letters R and L. Change the keyboard layout. |
 | Holding a key writes only one letter | This is on purpose. Press the key once for each note. |
 | It skips a note | It follows one voice and passes over rests and grace notes. Click the note you want. |
 | It stops on a tied note | Press **Space** to pass it. |
@@ -149,45 +158,65 @@ See [Turbo](turbo.md) for all keys.
 In MuseScore, **R** repeats the selection. The score had the keyboard, not Turbo.
 
 1. Click the score and press **⌘Z** on a Mac or **Ctrl+Z** elsewhere until the extra music is gone.
-2. Click one note and wait for the blue frame and "Typing:".
+2. Click one note and wait for the thick blue frame and "Typing:".
 3. Then type.
 
 Turn on **Start when I select a note** so that clicking a note starts Turbo by itself. After **Esc**, the keys belong to MuseScore again as soon as you click the score.
 
 ## Something was skipped
 
-The window lists the reason with a number, for example "4 × Already has another sticking". Only the skipped items were left alone. See also [Unchanged and skipped](apply-undo.md#unchanged-and-skipped).
+The window lists the reason with a number, for example "4 × Already has another sticking". Unchanged items already match. Skipped items are left alone. See also [Unchanged and skipped](apply-undo.md#unchanged-and-skipped).
 
-### Natural
+### Skipped, with no reason shown
 
-| Reason | Meaning | What to do |
-| --- | --- | --- |
-| "4 × Already has another sticking" | The note has a different letter, several letters or another label. | Check **Replace existing stickings** to overwrite it. |
-| "2 × Linked staves have different stickings" | [Linked staves](selections.md#linked-staves) show the same music, but their stickings on this note differ. A different case or format is enough. | Delete the stickings on this note on both staves, then apply again. **Replace existing stickings** does not help. |
+This happens on the Style page. Two reasons are only counted:
 
-### Style
+- **"Unsupported sticking text or formatting":** the sticking is not a single R or L, for example "RL" or "(R)", or it has formatting that Style cannot keep. Change it by hand.
+- **"No matching chord":** an accent style found no note for the letter, for example above a rest. Use **All uppercase** or **All lowercase**.
 
-| Reason | Meaning | What to do |
-| --- | --- | --- |
-| Skipped, with no reason shown | Two reasons are only counted. "Unsupported sticking text or formatting": the sticking is not a single R or L, for example "RL" or "(R)", or it has formatting that Style cannot keep. "No matching chord": an accent style found no note for the letter, for example above a rest. | Change such letters by hand. For a letter above a rest, use **All uppercase** or **All lowercase**. |
-| "3 × Cannot read articulations" | The marks on the note could not be read, so EzSticking does not know if it has an accent. | Use **All uppercase** or **All lowercase**, or change the letter by hand. |
-| "3 × Cannot identify marcatos" | EzSticking could not tell if the note has a marcato (^). | The same. |
-| "3 × This MuseScore version does not identify regular accents" | The accent styles cannot work in this version of MuseScore. | The same. See also [MuseScore version messages](#musescore-version-messages). |
+### "Already has another sticking"
 
-### Stems
+Natural: the note has a different letter, several letters or another label. Check **Replace existing stickings** to overwrite it.
 
-| Reason | Meaning | What to do |
-| --- | --- | --- |
-| "4 × Beam extends outside the selection" | A beam joins short notes, and all its stems turn together. Part of this one is not selected. | Select every note of the beam, also across the bar line. |
-| "2 × Tremolo extends outside the selection" | The two notes of a two-note tremolo share a stem side. Only one is selected. | Select both notes. |
-| "4 × Beam crosses staves" | The beam joins notes on two staves. MuseScore accepts no direction for it. | Always skipped, also with **Entire score**. |
-| "4 × Cannot read beam" | EzSticking could not find out which notes the beam joins. | Set these stems by hand in MuseScore. |
+### "Linked staves have different stickings"
 
-### Accents
+Natural: [linked staves](selections.md#linked-staves) show the same music, but their stickings on this note differ. A different case or format is enough. Delete the stickings on this note on both staves, then apply again. **Replace existing stickings** does not help.
 
-| Reason | Meaning | What to do |
-| --- | --- | --- |
-| "1 × Cannot read articulation" | EzSticking could not read this mark or its position. | Move it by hand in MuseScore. |
+### "Cannot read articulations"
+
+Style, accent styles: EzSticking could not read the marks on the note, so it does not know if there is an accent. Use **All uppercase** or **All lowercase**, or change the letter by hand.
+
+### "Cannot identify marcatos"
+
+Style, accent styles: EzSticking could not tell if the note has a marcato (^), a strong accent. Use **All uppercase** or **All lowercase**, or change the letter by hand.
+
+### "This MuseScore version does not identify regular accents"
+
+The accent styles cannot work in this version of MuseScore. Use **All uppercase** or **All lowercase**. See also [MuseScore version messages](#musescore-version-messages).
+
+### "Unavailable font size"
+
+Style: EzSticking could not read the current size of the letter. Choose one of the first three styles with **Set a common text size** off.
+
+### "Beam extends outside the selection"
+
+Stems: a beam joins short notes, and all its stems turn together. Part of this one is not selected. Select every note of the beam, also across the bar line.
+
+### "Tremolo extends outside the selection"
+
+Stems: the two notes of a two-note tremolo share a stem side, and only one is selected. Select both.
+
+### "Beam crosses staves"
+
+Stems: the beam joins notes on two staves. MuseScore accepts no direction for it, so it is always skipped, also with **Entire score**.
+
+### "Cannot read beam"
+
+Stems: EzSticking could not find out which notes the beam joins. Set these stems by hand in MuseScore.
+
+### "Cannot read articulation"
+
+Accents: EzSticking could not read this mark or its position. Move it by hand in MuseScore.
 
 ## The result looks wrong
 
@@ -215,7 +244,7 @@ Go back to the tab of the full score where you clicked **Apply**, then click **U
 
 ### Undo is grey
 
-You have not applied anything since you opened the window, or one of the messages on this page cleared the list. Use MuseScore's own Undo.
+You have not applied anything since you opened the window, you have undone it all, or one of the messages on this page cleared the list. Use MuseScore's own Undo.
 
 ### ⌘Z or Ctrl+Z does nothing
 
@@ -305,10 +334,9 @@ A text that is not on this page comes from an unexpected error. Nothing on this 
 
 "EzSticking could not move its window: …", with the cause at the end, appears only in MuseScore's log, not in the window. EzSticking then opens in the center instead of at the top left. You can move it by hand.
 
-These texts are safety checks that you should never see, because the buttons and fields prevent them. If one appears, please report it.
+These texts are safety checks that you should never see. If one appears, please report it.
 
 - "Choose a sticking style."
 - "Enter a positive text size."
 - "Larger accents require a base size and a positive increase."
 - "Unresolved accent"
-- "Unavailable font size"

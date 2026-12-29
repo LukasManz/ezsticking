@@ -9,7 +9,6 @@ plugins:
   - jekyll-seo-tag
   - jekyll-include-cache
 
-logo: /assets/icon.svg
 favicon_ico: /assets/icon.svg
 search_enabled: true
 search:

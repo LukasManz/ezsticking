@@ -59,12 +59,14 @@ MuseScore keeps staccatos and tenutos close to the note. **Above** puts them abo
 
 Those marks are probably automatic: MuseScore chose above, and may choose differently later, for example when you flip the stems. **Above** fixes them there. The score can look the same afterwards. **Below** works the same way.
 
+A mark also counts if somebody fixed the direction of its symbol by hand. **Apply** lets the symbol follow the position again.
+
 ## Linked staves
 
 [Linked staves](selections.md#linked-staves) show the same music, but MuseScore does not copy accent positions between them. To move the marks on both, select both staves.
 
 ## What gets skipped
 
-"Cannot read articulation" means that MuseScore did not tell EzSticking what the mark is or where it sits. An articulation is a mark that says how to play a note. EzSticking leaves that mark alone and moves the others. Move it by hand if needed.
+"Cannot read articulation" means that MuseScore did not tell EzSticking what the mark is, where it sits or which way it points. An articulation is a mark that says how to play a note. EzSticking leaves that mark alone and moves the others. Move it by hand if needed.
 
 A message that starts with "Accent position is unavailable." means that your MuseScore version lacks something this page needs. The other pages may still work.

@@ -7,7 +7,7 @@ nav_order: 2
 
 You copy six files into a folder, then switch the plugin on in MuseScore.
 
-**Will it work for me?** EzSticking is made for MuseScore Studio 4 and was tested only with version 4.7.8 on macOS. Windows, Linux and other versions are untested.
+**Will it work for me?** EzSticking is made for MuseScore Studio 4 and was tested only with version 4.7.8 on macOS. Windows, Linux and other versions are untested. More in [Known limits](limits.md).
 
 ## Install
 
@@ -37,7 +37,7 @@ Check these in order:
 2. Open **Plugins → Manage plugins…**. This is the same page as **Home → Plugins**. If EzSticking is under **Disabled**, click its card and then **Enable**.
 3. If there is no EzSticking card, check that all six files are together in the `EzSticking` folder, inside the folder shown in **Preferences → Folders → Plugins**. Then click **Reload plugins**.
 
-If the entry is there but nothing opens, MuseScore is showing its **Home** tab. Go to your score and choose EzSticking again.
+If the entry is there but nothing opens, MuseScore is probably showing its **Home** tab. Go to your score and look for the EzSticking window at the top left. If it is not there, choose EzSticking again. Choosing it twice does not open a second window.
 
 ## Update
 
@@ -53,7 +53,7 @@ In **Home → Plugins**, click the **EzSticking** card, then **Disable**. The fi
 
 ## Remove
 
-Your stickings are safe. They are normal MuseScore text and stay in your scores without the plugin.
+To uninstall EzSticking, remove it in MuseScore and delete its folder. Your stickings are safe. They are normal MuseScore text and stay in your scores without the plugin.
 
 1. Close the EzSticking window.
 2. In **Home → Plugins**, click the **EzSticking** card, then **Remove**. MuseScore does not ask you to confirm.

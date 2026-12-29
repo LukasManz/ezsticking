@@ -67,7 +67,7 @@ A linked staff is a second staff that shows the same music as another one, such 
 
 MuseScore copies stickings and stem directions to linked staves, even outside your selection. EzSticking then adds **+ linked staves** to the line, for example "Snare Drum, m. 1–4 + linked staves".
 
-- The line only says that there is a linked staff. It appears even if nothing needs to change.
+- The line only says that a linked staff lies outside the visible staves you selected. It appears even if nothing needs to change. The linked staff can be a hidden one.
 - The counts include only the staves you selected, not the copies.
 - Accent positions are not copied, so the Accents page does not show this addition. Select both staves to move the marks on both.
 - Beamed notes on the linked staff can keep their old stem direction. See [Stems](stems.md).

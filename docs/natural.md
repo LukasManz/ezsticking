@@ -5,7 +5,7 @@ nav_order: 5
 
 # Natural: write stickings from the rhythm
 
-Natural writes R or L on every struck note, based on where the note falls in the beat. In 4/4, `1 e & a` is always R L R L. Rests and missing notes never shift the hands.
+Natural writes R or L on every struck note, based on where the note falls in the beat. In 4/4, `1 e & a` is R L R L. A rest leaves a gap, and the other notes keep their hands.
 
 Before:
 
@@ -76,22 +76,22 @@ Each half beat starts again with the right hand. The left hand plays the "e" and
 
 ### Rests and missing notes
 
-A note keeps the hand of its place, whatever is missing around it. In `1 e a` the "&" is missing, but the "a" is still an L. That gives R L L.
+A note keeps the hand of its place when other notes are missing. In `1 e a` the "&" is missing, but the "a" is still an L. That gives R L L.
 
-A selection works the same way. If your selection starts on the "e", the first letter is L, because Natural always counts the whole bar.
+A selection works the same way. If your selection of 16ths starts on the "e", the first letter is L, because Natural always counts the whole bar.
 
 ### 32nds and faster
 
 If a note falls between the 16ths, the half beat it is in is counted in 32nds, or finer if needed. The other half of the beat stays as it was.
 
-That is why adding a 32nd can change an earlier letter:
+That is why adding or removing a 32nd can change another letter in the same half beat:
 
 | Rhythm of one beat | Hands |
 | --- | --- |
 | 16th, 16th, 16th, 16th | R L R L |
 | 16th, 32nd, 32nd, 16th, 16th | R **R** L R L |
 
-The count stops at 256ths. Outside tuplets, faster notes share the hand of the 256th they fall in.
+Outside tuplets the count stops at 256ths, and faster notes share the hand of the 256th they fall in. Inside tuplets it can go finer.
 
 ### 6/8 and 3/8
 
@@ -99,7 +99,7 @@ The beat is a dotted quarter, and each beat starts on the right. 3/8 is one such
 
 ### Triplets and other tuplets
 
-A tuplet, such as a triplet, starts with the hand of the place where it begins, then alternates. On a beat or "&" that is R, on an "e" or "a" it is L. A missing first note still counts, so a triplet on the beat without its first note is L R.
+A tuplet squeezes or stretches notes into a beat, such as three in the time of two. A triplet, quintuplet or septuplet starts with the hand of the place where it begins, then alternates. On a beat or "&" that is R, on an "e" or "a" it is L. A missing first note still counts, so a triplet on the beat without its first note is L R.
 
 Duplets and quadruplets count like `1 &` and `1 e & a`. A tuplet inside another tuplet starts with the hand of the note it replaces: a triplet whose middle note is split into three is R, L R L, R.
 
@@ -136,7 +136,7 @@ Stickings already on tied notes or grace notes stay as they are.
 
 "Unchanged" means the note already has the right hand. Lowercase, size and formatting do not count as wrong, so a lowercase r stays even with **Replace existing stickings** on. Use [Style](style.md) to change how it looks.
 
-**"Already has another sticking"** means the note has a different letter or label, or more than one sticking. Check **Replace existing stickings** to replace it with one R or L. A text size set in the old sticking stays. Other formatting inside the text is lost.
+**"Already has another sticking"** means the note has a different letter or label, or more than one sticking. Check **Replace existing stickings** to replace it with one R or L. The new letter keeps the text size set at the start of the old sticking. Other formatting inside the text is lost.
 
 **"Linked staves have different stickings"** means the copies of a linked staff (two staves that show the same music) do not have exactly the same stickings. Even capital against lowercase, or a different size, counts as different. Natural leaves these notes alone, also with **Replace existing stickings** on, because MuseScore could change both copies. Make the stickings the same on both copies first. See [Linked staves](selections.md#linked-staves).
 

@@ -14,15 +14,15 @@ Type your first sticking in about two minutes. You need EzSticking [installed an
 3. Click the first note you want to letter. Wait for the thick blue frame and the word **Typing**.
 
    ![The Turbo page with a blue frame and the text: Typing: Snare Drum, m. 1](assets/images/turbo-typing.png){: width="300" }
-4. Type `RLRRLRLL`. Each letter goes on a note and moves to the next one. Rests are skipped.
+4. Type `RLRRLRLL`. Each letter goes on a note and moves to the next one. Rests are skipped. Wrong letter? Press **Backspace** right away and type the right one.
 5. Press **Esc** to stop. Save the score in MuseScore to keep the letters.
 
 ![MuseScore with EzSticking at the top left. Eight snare notes have the letters R L R R L R L L and the ninth note is selected](assets/images/quick-start.png){: width="700" }
 
-Wrong letter? Press **Backspace** to go back one note and delete its letter, then type the right one.
+Wrong letter after you pressed **Esc**? Select that note, click **Start** and type over it.
 
 {: .warning }
-Type only while you see the blue frame. Without it, the keys go to MuseScore, where **R** repeats the selected music. If that happens, undo it in MuseScore.
+Type only while you see the thick blue frame. When the score has the keyboard, **R** repeats the selected music. If that happens, undo it in MuseScore.
 
 ## If it does not start
 

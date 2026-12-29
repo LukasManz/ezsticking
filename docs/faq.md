@@ -37,7 +37,7 @@ Not on Style, Stems, Accents or Natural. They take every voice (independent line
 
 ### Does Entire score change hidden staves too?
 
-Yes. **Selection** leaves hidden staves out, **Entire score** includes them. Natural's **Entire score** covers only unpitched percussion. See [Hidden staves](selections.md#hidden-staves).
+Yes. **Selection** leaves hidden staves out, unless they are linked to a staff you change. **Entire score** includes them. Natural's **Entire score** covers only unpitched percussion. See [Hidden staves](selections.md#hidden-staves).
 
 ### Why did another staff change too?
 
@@ -55,7 +55,7 @@ Turn off **Start when I select a note**. EzSticking remembers this. After that, 
 
 ### How do I fix a wrong letter?
 
-Press **Backspace** to go back one note and delete its letter, then type the right one. See [Keyboard shortcuts](shortcuts.md).
+Right after the mistake, press **Backspace** and type the right one. For an older letter, select its note and type over it. See [Correct a mistake](turbo.md#correct-a-mistake).
 
 ### Can I type RL, feet or both hands?
 

@@ -34,7 +34,7 @@ Turbo works on any staff, drums or not.
 | R, L | Writes the letter, or replaces the sticking that is there, and moves on |
 | Space or → | Moves on. An existing sticking stays |
 | ← | Moves back. An existing sticking stays |
-| Backspace | Goes back one note and deletes its sticking |
+| Backspace | Goes back one note and deletes its sticking. On the first note it does nothing |
 | ⌘Z (macOS), Ctrl+Z (elsewhere) | Undoes one step |
 | Esc | Stops typing |
 
@@ -50,23 +50,27 @@ Turbo works on any staff, drums or not.
 
 - **The last letter you typed:** press Backspace, then type the right letter.
 - **An earlier letter:** click that note, or go back with ←, and type the right letter over it.
-- **Undo:** press ⌘Z (Ctrl+Z outside macOS). Each letter and each deletion is its own step, so one typo does not cost you the whole line. Moving is not a step. ⇧⌘Z redoes on macOS.
+- **Undo:** press ⌘Z (Ctrl+Z outside macOS). Each letter that changes something is one step, and so is each deletion. One typo does not cost you the whole line. Moving is not a step, and neither is typing the same letter again. ⇧⌘Z redoes on macOS.
 
 Undo here is MuseScore's own Undo. If you keep pressing it, it goes on to edits you made before Turbo.
+
+## Delete stickings
+
+Click the note **after** the one with the wrong letter and press Backspace while the frame is thick and blue. Keep pressing it to delete more letters backwards, one note at a time. EzSticking has no button that deletes many stickings at once.
 
 ## R repeated my music
 
 Then the score had the keyboard, not EzSticking. In the score, R is MuseScore's shortcut for repeating the selection. Undo it in MuseScore.
 
-Before you type, look at the frame. If it is **thick and blue and says "Typing:"**, your keys go to EzSticking. If it is thin, they do not write stickings.
+Before you type, look at the frame. If it is **thick and blue**, your keys go to EzSticking. If it is thin, they do not write stickings.
 
 ## Start, stop and start again
 
 **Start when I select a note** is on at first. With it on, clicking a note in the score while the Turbo page is open starts typing and moves the keyboard to EzSticking. EzSticking remembers your choice.
 
-- **Stop the window from taking the keyboard:** clear **Start when I select a note**. Do this when you want to edit the score with the window open.
+- **Stop the window from taking the keyboard:** press **Esc**, then clear **Start when I select a note**. Do this when you want to edit the score with the window open.
 - **Start with the option off:** select one note, then click **Start** or the frame above it.
-- **Start again after Esc:** click a different note, or click **Start**. Clicking the same note does nothing, because the selection has not changed.
+- **Start again after Esc:** click a different note, or click **Start**. Right after Esc you can also press Space. Clicking the same note does nothing, because the selection has not changed.
 - **Leave Turbo:** press **Esc** to stop typing. To close EzSticking, use the close button of the window itself. The Turbo page has no **Close** button. You can also switch to another page.
 
 If one note is already selected when you open the Turbo page or turn the option on, typing starts there right away.
@@ -74,7 +78,7 @@ If one note is already selected when you open the Turbo page or turn the option 
 ### Why typing does not start
 
 - **Nothing, a range or several notes are selected.** Select exactly one note.
-- **You are entering notes.** Typing does not start by itself during note input. Leave note input and click a note.
+- **You are entering notes.** Turbo tries not to start by itself during note input. Leave note input and click a note.
 - **You are dragging a note.** Turbo waits until you release the mouse button.
 - **You see a drum map warning.** Turbo does not type until it is solved. See [Drum map conflicts](drum-map.md).
 - **You are in a part, not the full score.** Open the full score.
@@ -94,7 +98,7 @@ If the staff has a linked copy, MuseScore changes the copy too. See [linked stav
 
 ## If a note already has a sticking
 
-R or L replaces it. If the note has two or more stickings in the same voice, one letter replaces them all, and Backspace deletes them all. A text size set in the old sticking stays. Other formatting inside the text, such as bold, is lost.
+R or L replaces it. If the note has two or more stickings in the same voice, one letter replaces them all, and Backspace deletes them all. The new letter keeps the text size set at the start of the old sticking. Other formatting inside the text, such as bold, is lost.
 
 ## The last note
 
@@ -104,7 +108,7 @@ After you type on the last note of the staff and voice, it stays selected and th
 
 More letters are ignored so that you do not overwrite the last one by accident. To correct it, press Backspace to delete it, or press ← once, and type the new letter. The first ← stays on the last note, the next one moves back.
 
-This protection ends when you leave the EzSticking window and come back. The next letter then replaces the last one.
+This protection ends when you leave the EzSticking window and come back. It can also be missing after Undo and Redo. If the frame does not show the message, the next letter replaces the last one.
 
 ## "MuseScore could not select the note."
 
@@ -112,4 +116,4 @@ Typing has stopped, and the letter you just typed was not written. Check which n
 
 ## Undo
 
-While typing, each letter is one Undo step, see [Correct a mistake](#correct-a-mistake). The **Undo** button on the other pages does not cover Turbo. See [Undo](apply-undo.md#undo).
+While typing, press ⌘Z or Ctrl+Z. See [Correct a mistake](#correct-a-mistake). The **Undo** button on the other pages does not cover Turbo. See [Undo](apply-undo.md#undo).

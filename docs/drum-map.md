@@ -42,7 +42,7 @@ The number on the button counts the lines in the list, not the notes. In the pic
 
 ## Fix the drum map
 
-You need a `.drm` file of the original kit. If you do not have one, [get it first](#get-a-drm-file).
+The safest way is a `.drm` file of the original kit. If you do not have one, see [Get a .drm file](#get-a-drm-file) or [Fix it without a .drm file](#fix-it-without-a-drm-file).
 
 1. Do not save over the score. Make a copy of the file on your computer and keep it safe.
 2. In MuseScore, click a note on the staff named in **Show details**.
@@ -59,6 +59,16 @@ If the list names more staves, do the same for each of them.
 
 {: .warning }
 **Cancel** also makes the warning go away, but for the wrong reason: the notes have moved to the lines of the wrong map, so the two match again. Always look at the notes, not only at the warning.
+
+### Fix it without a .drm file
+
+This works if **Show details** lists only lines such as "staff line 3 would become 1". The first number is the line you want back.
+
+1. Do steps 1 to 4 above to open **Customize kit**.
+2. Click the sound whose **No.** is the MIDI number in the list, for example 38.
+3. Type the first number, here 3, in **Staff line** and click another field.
+4. Do the same for every other sound in the list, then click **OK**.
+5. Check the notes, then close EzSticking and open it again.
 
 ### You clicked Cancel, or the notes have moved
 
@@ -78,9 +88,11 @@ Do this on a computer where the kit works, with the original sound installed. If
 EzSticking only compares the staff line and the type of notehead. It never changes the drum map or the notes.
 
 - If a custom notehead symbol changed but the staff line did not, there may be no warning. Check special noteheads yourself.
+- Notes with a fixed line in MuseScore are not compared with the map.
+- A sound that is missing from the map gives no warning if its notes sit on the top line and have a normal type of notehead.
 - Other kit settings, such as names, shortcuts and stem directions, are not compared.
 - An instrument is not checked while all its staves are hidden.
 
 ## "This MuseScore version does not expose drum maps"
 
-The full message is "This MuseScore version does not expose drum maps, so EzSticking cannot check that percussion notes stay in place." Instead of "drum maps" it can name something else. EzSticking could not read what it needs for the check, so it blocks the edit to be safe. Loading a kit does not help. See [MuseScore version messages](troubleshooting.md#musescore-version-messages).
+The full message is "Warning: This MuseScore version does not expose drum maps, so EzSticking cannot check that percussion notes stay in place." Instead of "drum maps" it can name something else. EzSticking could not read what it needs for the check, so it blocks the edit to be safe. Loading a kit does not help. See [MuseScore version messages](troubleshooting.md#musescore-version-messages).

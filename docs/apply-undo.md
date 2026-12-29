@@ -33,7 +33,7 @@ If you see "Score or selection changed. Review the updated counts before applyin
 
 ## Unchanged and skipped
 
-**Unchanged** means that nothing is needed. **Skipped** means that EzSticking would not or could not make the change. The reason is listed below the counts, for example "4 × Already has another sticking".
+**Unchanged** means that nothing is needed. **Skipped** means that EzSticking would not or could not make the change. The reason is listed below the counts before you click **Apply**, for example "4 × Already has another sticking". Afterwards you see only the totals.
 
 Two reasons on the Style page are counted but not listed:
 
@@ -48,9 +48,9 @@ Click **Undo** in the EzSticking window. Each click takes back one Apply, newest
 
 You can also use MuseScore's own Undo. Click the score first, then press **⌘Z** on a Mac or **Ctrl+Z** elsewhere. One Apply is one step.
 
-The **Undo** button only knows what you applied since you opened the window. It is grey before the first Apply. If you changed the score after the last Apply, use MuseScore's Undo instead.
+The **Undo** button only knows what you applied since you opened the window. It is grey before the first Apply and after you have undone them all. If you changed the score after the last Apply, use MuseScore's Undo instead.
 
-In Turbo, each letter is its own step. See [Turbo](turbo.md) for the keys.
+In Turbo, each letter that changes something is its own step. See [Turbo](turbo.md) for the keys.
 
 {: .note }
 In rare cases, undoing a change from the Stems page can lose a stem direction that you had set by hand. Check such stems after an Undo.
@@ -65,4 +65,4 @@ You can save and still undo afterwards. If you undo after saving, save again. Mu
 
 ## Cancel and Close
 
-Both only close the window. The button says **Cancel** before your first Apply and **Close** afterwards. Everything you applied and every letter you typed in Turbo stays in the score.
+Both only close the window. The button says **Cancel** at first and **Close** after an Apply or when there is a problem with the score. If you undo every Apply, it says **Cancel** again. Everything you applied and every letter you typed in Turbo stays in the score.
