@@ -212,7 +212,7 @@ Stems: the beam joins notes on two staves. MuseScore accepts no direction for it
 
 ### "Cannot read beam"
 
-Stems: EzSticking could not find out which notes the beam joins. Set these stems by hand in MuseScore. Or use **Entire score**, which does not need this check but changes every stem in the score.
+Stems: EzSticking could not find out which notes the beam joins. Set these stems by hand in MuseScore. Or use **Entire score**, which does not need this check but sets the chosen direction on all stems in the score that can be changed.
 
 ### "Cannot read articulation"
 

@@ -72,7 +72,7 @@ The visible options and buttons, error and status messages, variable warning fra
 
 ## Recheck after the final check
 
-Astra rechecked the corrections: A–L and Q100 all resolved. One error was left, the "already saved" steps in drum-map.md did not say to reopen EzSticking before looking for the warning. Fixed.
+Astra rechecked the corrections: A–L and Q100 all resolved. One error was left, the "already saved" steps in drum-map.md did not say to reopen EzSticking before looking for the warning. Fixed. A last look at the newest sentences found two more inexact ones (Entire score on Stems, the warning after saving). Both were replaced with the wording Astra gave, slightly shortened.
 
 ## Final check
 

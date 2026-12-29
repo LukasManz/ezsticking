@@ -55,7 +55,7 @@ A two-note tremolo is a fast alternation between two notes, drawn with bars betw
 | "Beam extends outside the selection" | Select every note under the beam, even if it continues in the next measure. Notes on [hidden staves](selections.md#hidden-staves) count as outside |
 | "Tremolo extends outside the selection" | Select both notes of the tremolo |
 | "Beam crosses staves" | Nothing helps here, not even **Entire score**. MuseScore accepts no direction for a beam between two staves |
-| "Cannot read beam" | EzSticking could not check which notes the beam joins. Set these stems by hand in MuseScore. Or use **Entire score**, which does not need this check but changes every stem in the score |
+| "Cannot read beam" | EzSticking could not check which notes the beam joins. Set these stems by hand in MuseScore. Or use **Entire score**, which does not need this check but sets the chosen direction on all stems in the score that can be changed |
 
 Skipped stems stay as they are. The other stems still change.
 

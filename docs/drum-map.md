@@ -80,7 +80,7 @@ Close the score without saving. Open it again and repeat the steps with **OK**.
 
 ### You already saved the score with the wrong drum map
 
-**If the warning still appears,** the notes keep their old lines in the file. Follow [Fix the drum map](#fix-the-drum-map) as usual.
+**If the warning still appears,** some notes still do not match the active drum map. Follow [Fix the drum map](#fix-the-drum-map) as usual.
 
 **If there is no warning and the notes look wrong,** they have moved. EzSticking is silent because the notes and the wrong map match. **Show details** is not there either.
 
