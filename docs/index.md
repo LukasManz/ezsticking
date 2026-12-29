@@ -15,7 +15,7 @@ EzSticking is a plugin for MuseScore Studio 4. It writes **R** and **L** stickin
 
 ## What do you want to do?
 
-The window has five pages. Click a name at the top to switch.
+The window has five pages. Click a name at the top to switch. The name without a light box is the page you are on.
 
 | I want to... | Page |
 | --- | --- |

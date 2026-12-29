@@ -45,7 +45,7 @@ If the entry is there but nothing opens, MuseScore is probably showing its **Hom
 2. Download the ZIP file again, as in step 1 above.
 3. Copy the same six files into your existing `EzSticking` folder and replace the old ones. Replace all six, and do not make a second folder.
 4. In **Home → Plugins**, click **Reload plugins**.
-5. Click the **EzSticking** card and check the version. The plugin stays enabled.
+5. Click the **EzSticking** card. It shows the version, which is 0.6.0 for these docs. The plugin stays enabled.
 
 ## Turn it off
 

@@ -7,14 +7,14 @@ nav_order: 3
 
 Type your first sticking in about two minutes. You need EzSticking [installed and enabled](install.md) and a score with some drum notes. For a first try, use a copy of your score.
 
-1. Open the full score, not a single part.
+1. Open the full score, not a part (the separate sheet for one player).
 2. Choose **Plugins → Composing/arranging tools → EzSticking**. A small window opens at the top left on its **Turbo** page.
 
    ![The Turbo page with the message: Select one note in the score to start typing](assets/images/turbo-waiting.png){: width="300" }
 3. Click the first note you want to letter. Wait for the thick blue frame and the word **Typing**.
 
    ![The Turbo page with a blue frame and the text: Typing: Snare Drum, m. 1](assets/images/turbo-typing.png){: width="300" }
-4. Type `RLRRLRLL`. Each letter goes on a note and moves to the next one. Rests are skipped. Wrong letter? Press **Backspace** right away and type the right one.
+4. Hold **Shift** and type `RLRRLRLL`. Without Shift you get small letters, which is fine too. Each letter goes on a note and moves to the next one. Rests are skipped. Wrong letter? Press **Backspace** right away and type the right one.
 5. Press **Esc** to stop. Save the score in MuseScore to keep the letters.
 
 ![MuseScore with EzSticking at the top left. Eight snare notes have the letters R L R R L R L L and the ninth note is selected](assets/images/quick-start.png){: width="700" }
@@ -33,7 +33,7 @@ Type only while you see the thick blue frame. When the score has the keyboard, *
 
 ## Where is the window?
 
-Look at the top left of MuseScore, below the toolbars and over the side panel. The pages have different heights, so the window grows and shrinks when you switch. If a tall page does not fit on the screen, the window moves up. If something is still cut off, scroll inside the window.
+Look at the top left of MuseScore, below the toolbars and over the side panel. The dark name at the top, without a light box, is the page you are on. The pages have different heights, so the window grows and shrinks when you switch. If a tall page does not fit on the screen, the window moves up. If something is still cut off, scroll inside the window.
 
 ## Next steps
 

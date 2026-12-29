@@ -19,7 +19,7 @@ The notes in the score do not match the drum map that is active now. This can ha
 
 **The notes can still look right.** MuseScore only redraws them at the next edit, and then they move to the lines of the new map. This is true for any edit, not only for edits by EzSticking. Saving also stores the new map in the score.
 
-So EzSticking blocks **Apply** and typing in Turbo until the map matches. The other options and the counts still work. If you click **Apply** anyway, you see "No changes made. Resolve the percussion warning above first."
+So EzSticking makes no edits until the map matches. You can still choose options, see the counts and click **Apply**, but nothing is written. You then see "No changes made. Resolve the percussion warning above first."
 
 The whole score is checked, not only your selection, because one edit can redraw all of it. A bass drum problem can therefore stop you from editing snare letters. Grace notes, such as in flams, and kit changes in the middle of the piece are checked too.
 
@@ -33,7 +33,7 @@ Click **Show details** to see what does not match. Example:
 | --- | --- |
 | Staff 1 | The staff, counted from the top. Hidden staves count too. |
 | MIDI 38 | The number of the drum sound. It is the **No.** column in **Customize kit**. |
-| staff line 3 would become 1 | The next edit would move the note. 0 is the top line, 1 the space below it, 2 the second line and so on. |
+| staff line 3 would become 1 | The next edit would move the note. The count starts at 0 on the top line and includes the spaces: 1 is the space below the top line, 2 the second line, 3 the next space. |
 | notehead would change | The next edit would give the note another notehead. |
 | missing from the map | The active map has no entry for this sound. |
 | 16×, first in measure 1 | How many notes have this problem, and where the first one is. |
@@ -49,7 +49,7 @@ The safest way is a `.drm` file of the original kit. If you do not have one, see
 3. Press **N** to start note input. The percussion panel opens.
 4. Click **Customize kit**.
 5. Click **Load…** and choose the `.drm` file.
-6. Click **OK**. Do not click **Cancel**.
+6. Click **OK**. Do not click **Cancel**. You do not need **Apply**.
 7. Check that the notes are still on the right lines and have the right noteheads.
 8. Close EzSticking and open it again. The warning is gone if every note matches.
 
@@ -70,9 +70,15 @@ This works if **Show details** lists only lines such as "staff line 3 would beco
 4. Do the same for every other sound in the list, then click **OK**.
 5. Check the notes, then close EzSticking and open it again.
 
+If the list says "notehead would change" or "missing from the map", use a `.drm` file. EzSticking cannot tell you the old settings.
+
 ### You clicked Cancel, or the notes have moved
 
 Close the score without saving. Open it again and repeat the steps with **OK**.
+
+### You already saved the score with the wrong drum map
+
+EzSticking shows no warning now, because the notes and the wrong map match. Load the original `.drm` file with the steps above and click **OK**. The notes go back to their lines and noteheads. If you have no `.drm` file, use an older copy of the score.
 
 ## Get a .drm file
 
@@ -95,4 +101,4 @@ EzSticking only compares the staff line and the type of notehead. It never chang
 
 ## "This MuseScore version does not expose drum maps"
 
-The full message is "Warning: This MuseScore version does not expose drum maps, so EzSticking cannot check that percussion notes stay in place." Instead of "drum maps" it can name something else. EzSticking could not read what it needs for the check, so it blocks the edit to be safe. Loading a kit does not help. See [MuseScore version messages](troubleshooting.md#musescore-version-messages).
+The full message is "Warning: This MuseScore version does not expose drum maps, so EzSticking cannot check that percussion notes stay in place." The words "drum maps" can be different, for example "grace notes". EzSticking could not read what it needs for the check, so it blocks the edit to be safe. Loading a kit does not help. See [MuseScore version messages](troubleshooting.md#musescore-version-messages).

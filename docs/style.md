@@ -107,7 +107,7 @@ These do not count:
 
 ## What stays the same
 
-- Bold, italic, underline, strikethrough and the font
+- Bold, italic, underline, strikethrough and the font. Turbo and Natural do not keep these when they replace a letter
 - Color and position of the letters
 - Notes, accents and playback
 

@@ -31,7 +31,7 @@ Numbers, staff names and measures in the examples are different in your score.
 
 **You choose it and nothing opens.** MuseScore's **Home** tab is probably showing, or the window is already open. Go to the score and look at the top left, then choose EzSticking again.
 
-**The window has disappeared.** It opens at the top left of MuseScore, over the left panel. Choosing it again while it is open does not open a second one.
+**The window has disappeared or moved.** It opens at the top left of MuseScore, over the left panel. It changes its height when you switch pages and moves up if a tall page does not fit. See [Where is the window?](quick-start.md#where-is-the-window). Choosing it again while it is open does not open a second one.
 
 ## The window asks for a score
 
@@ -105,19 +105,19 @@ MuseScore refused one change on the Style page. EzSticking then cancels that who
 
 ### "MuseScore could not update a stem."
 
-The same on the Stems page.
+MuseScore refused one change on the Stems page. The whole edit is cancelled, so no stems stay half done. Check the score, select the passage again and retry.
 
 ### "MuseScore could not move an articulation."
 
-The same on the Accents page. An articulation is a playing mark such as an accent or a staccato dot.
+MuseScore refused one change on the Accents page. The whole edit is cancelled. Check the score, select the passage again and retry. An articulation is a playing mark such as an accent or a staccato dot.
 
 ### "MuseScore could not update the sticking."
 
-The same in Natural, and in Turbo for one letter. In Turbo, typing stops. Check the last letter, then click a single note to go on.
+MuseScore refused one change in Natural or Turbo. In Natural, the whole edit is cancelled. In Turbo, typing stops. Check the last letter, then click a single note to go on.
 
 ### "MuseScore could not find the note."
 
-As above, in Natural or Turbo. EzSticking could not reach the note to write on it.
+EzSticking could not reach a note in Natural or Turbo, so it wrote nothing. Select the passage or the note again and retry.
 
 ### "MuseScore could not select the note."
 
@@ -125,7 +125,7 @@ Only in Turbo. Typing stops and the letter you just typed is not written. Check 
 
 ## Turbo does not type
 
-Turbo only types while its frame is thick and blue and shows a bold line such as "Typing: Snare Drum, m. 1". If the frame is thin, click a note.
+Turbo only types while its frame is thick and blue and shows a bold line such as "Typing: Snare Drum, m. 1". If the frame is thin, select one note and click **Start**.
 
 ### "Select one note in the score to start typing."
 
@@ -169,10 +169,10 @@ The window lists the reason with a number, for example "4 × Already has another
 
 ### Skipped, with no reason shown
 
-This happens on the Style page. Two reasons are only counted:
+This happens on the Style page. Two reasons are only counted. The window never shows their names:
 
-- **"Unsupported sticking text or formatting":** the sticking is not a single R or L, for example "RL" or "(R)", or it has formatting that Style cannot keep. Change it by hand.
-- **"No matching chord":** an accent style found no note for the letter, for example above a rest. Use **All uppercase** or **All lowercase**.
+- **Unsupported sticking text or formatting:** the sticking is not a single R or L, for example "RL" or "(R)", or it has formatting that Style cannot keep, such as two text sizes, a symbol or raised text. Change it by hand.
+- **No matching chord:** an accent style found no note for the letter, for example above a rest. Use **All uppercase** or **All lowercase**.
 
 ### "Already has another sticking"
 
@@ -212,7 +212,7 @@ Stems: the beam joins notes on two staves. MuseScore accepts no direction for it
 
 ### "Cannot read beam"
 
-Stems: EzSticking could not find out which notes the beam joins. Set these stems by hand in MuseScore.
+Stems: EzSticking could not find out which notes the beam joins. Set these stems by hand in MuseScore. **Entire score** does not need this check, but it changes the whole score.
 
 ### "Cannot read articulation"
 
@@ -223,7 +223,7 @@ Accents: EzSticking could not read this mark or its position. Move it by hand in
 | What you see | Why, and what to do |
 | --- | --- |
 | Natural gives R R for two eighths | Each half beat starts with the right hand. See the [counting rules](natural.md#counting-rules). |
-| A lowercase r stays after Natural | The hand is already right, so it counts as unchanged. Change the case on the [Style](style.md) page. |
+| A lowercase r stays after Natural | The letter already names the correct hand, so it counts as unchanged. Change the case on the [Style](style.md) page. |
 | Letters have different sizes after you changed the case | Case styles keep the sizes. Check **Set a common text size** and apply again. |
 | An accented letter did not get bigger | Only a separate accent (>) or marcato (^) on the same note and voice counts. A combined sign, such as accent with staccato in one symbol, does not. See [Style](style.md). |
 | Stems shows changes, but the stems already point up | They point up automatically. **Up** makes the direction fixed. See [Stems](stems.md). |
@@ -275,7 +275,7 @@ The fix is the same for all of them. [Read Show details](drum-map.md#read-show-d
 
 ## MuseScore version messages
 
-EzSticking could not get something it needs from your version of MuseScore. No setting in the score fixes this. Check your version on [Install](install.md). If you have the tested version, [report it](report-a-bug.md).
+EzSticking could not get something it needs from your version of MuseScore. No setting in the score fixes this. EzSticking was tested with MuseScore Studio 4.7.8. On macOS, **MuseScore Studio → About MuseScore Studio** shows yours. If you have the tested version, [report it](report-a-bug.md).
 
 | Message | What does not work |
 | --- | --- |
@@ -286,7 +286,7 @@ EzSticking could not get something it needs from your version of MuseScore. No s
 | "Accent position is unavailable. This MuseScore version does not identify: articAccentAbove, articAccentBelow." | The Accents page. The names vary, see below. |
 | "Warning: This MuseScore version does not expose drum maps, so EzSticking cannot check that percussion notes stay in place." | **Apply** on every page, and typing in Turbo. The words "drum maps" vary, see below. |
 
-The message about accent position can name one or more of these marks:
+The message about accent position can name one or more of these marks. They are MuseScore's internal names. You do not need to understand them, only to copy them into a report:
 
 - `articAccentAbove`, `articAccentBelow`
 - `articMarcatoAbove`, `articMarcatoBelow`

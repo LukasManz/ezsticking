@@ -59,7 +59,7 @@ MuseScore keeps staccatos and tenutos close to the note. **Above** puts them abo
 
 Those marks are probably automatic: MuseScore chose above, and may choose differently later, for example when you flip the stems. **Above** fixes them there. The score can look the same afterwards. **Below** works the same way.
 
-A mark also counts if somebody fixed the direction of its symbol by hand. **Apply** lets the symbol follow the position again.
+Another cause: somebody flipped the symbol by hand. **Apply** takes that back, so that the symbol fits its position.
 
 ## Linked staves
 

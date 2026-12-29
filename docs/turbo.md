@@ -19,7 +19,7 @@ After typing `RLRRLRLLRLRRLRLL`:
 
 1. Open the full score and choose **Plugins → Composing/arranging tools → EzSticking**. It opens on the **Turbo** page.
 2. Click one note in the score. The frame turns blue and shows "Typing:" with the staff name and measure number.
-3. Type. For a paradiddle, press R L R R L R L L. Do not press Space between letters.
+3. Type. For a paradiddle, hold **Shift** and press R L R R L R L L. Without Shift you get small letters. Do not press Space between letters.
 4. Press **Esc** to stop.
 
 ![The Turbo page before typing. The frame says: Select one note in the score to start typing.](assets/images/turbo-waiting.png){: width="300" }
@@ -56,7 +56,7 @@ Undo here is MuseScore's own Undo. If you keep pressing it, it goes on to edits 
 
 ## Delete stickings
 
-Click the note **after** the one with the wrong letter and press Backspace while the frame is thick and blue. Keep pressing it to delete more letters backwards, one note at a time. EzSticking has no button that deletes many stickings at once.
+Click the note **after** the one with the wrong letter and press Backspace while the frame is thick and blue. Keep pressing it to delete more letters backwards, one note at a time. On the last note, type its letter again and then press Backspace. EzSticking has no button that deletes many stickings at once.
 
 ## R repeated my music
 

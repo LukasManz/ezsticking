@@ -5,7 +5,7 @@ nav_order: 5
 
 # Natural: write stickings from the rhythm
 
-Natural writes R or L on every struck note, based on where the note falls in the beat. In 4/4, `1 e & a` is R L R L. A rest leaves a gap, and the other notes keep their hands.
+Natural writes R or L on every note you strike, based on where it falls in the beat. In 4/4, `1 e & a` is R L R L. A rest leaves a gap, and the other notes keep their hands.
 
 Before:
 
@@ -31,7 +31,7 @@ The letters are capitals. Change their case or size afterwards on the [Style](st
 | Option | What it does |
 | --- | --- |
 | **Selection** | Writes on the selected range, on any staff. See [Select a passage](selections.md#select-a-passage) |
-| **Entire score** | Writes on all unpitched percussion, such as snare, tenors, bass drums, cymbals and drum set. Pitched instruments are left out |
+| **Entire score** | Writes on all unpitched percussion: instruments without definite notes, such as snare, tenors, bass drums, cymbals and drum set. Pitched instruments are left out |
 | **Replace existing stickings** | Off: notes that have a different sticking are skipped. On: they get the Natural letter instead |
 
 **Marimba and other pitched instruments:** with **Entire score**, a score without unpitched percussion shows "No unpitched percussion found. Select the notes instead." Choose **Selection** and select the measures on the marimba staff.
@@ -44,7 +44,7 @@ Find your meter or rhythm. The hands in the table are for struck notes.
 
 | Meter or rhythm | Count | Hands |
 | --- | --- | --- |
-| **4/4, 2/4, 3/4: 16ths** | 1 e & a | R L R L |
+| **2/4, 3/4, 4/4, 5/4, 6/4: 16ths** | 1 e & a | R L R L |
 | **Quarters and eighths** | 1 & 2 & | R R R R |
 | **Missing notes** | 1 e a | R L L |
 | | 1 a | R L |
@@ -59,10 +59,10 @@ Find your meter or rhythm. The hands in the table are for struck notes.
 | **Sextuplets** | six notes on a beat | R L R L R L |
 | **32nds** | eight notes on a beat | R L R L R L R L |
 | **3/8, 6/8, 9/8, 12/8: eighths** | 1 2 3, 4 5 6 | R L R, R L R |
-| **3/8, 6/8, 9/8, 12/8: 16ths** | six notes per dotted beat | R L R L R L |
-| **2/2 (cut time): eighths** | 1 e & a in each half note | R L R L |
-| **2/2: quarters** | 1 & in each half note | R R |
-| **2/2: 16ths** | eight notes in each half note | R L R L R L R L |
+| **3/8, 6/8, 9/8, 12/8: 16ths** | six notes per beat of three eighths | R L R L R L |
+| **2/2 (cut time), 3/2: eighths** | 1 e & a in each half note | R L R L |
+| **2/2, 3/2: quarters** | 1 & in each half note | R R |
+| **2/2, 3/2: 16ths** | eight notes in each half note | R L R L R L R L |
 | **5/8, 7/8: eighths** | 1 2 3 4 5 | R R R R R |
 | **5/8, 7/8: 16ths** | 1 & 2 & 3 & 4 & 5 & | R L R L R L R L R L |
 | **Duplet on a dotted beat** | two notes | R R |
@@ -91,7 +91,7 @@ That is why adding or removing a 32nd can change another letter in the same half
 | 16th, 16th, 16th, 16th | R L R L |
 | 16th, 32nd, 32nd, 16th, 16th | R **R** L R L |
 
-Outside tuplets the count stops at 256ths, and faster notes share the hand of the 256th they fall in. Inside tuplets it can go finer.
+Outside tuplets the count stops at 256ths, and faster notes share the hand of the 256th they fall in. Inside tuplets it can go finer, and such notes can get the wrong hand. See [Known limits](limits.md#stickings).
 
 ### 6/8 and 3/8
 
@@ -134,11 +134,11 @@ Stickings already on tied notes or grace notes stay as they are.
 
 ## Skipped and unchanged
 
-"Unchanged" means the note already has the right hand. Lowercase, size and formatting do not count as wrong, so a lowercase r stays even with **Replace existing stickings** on. Use [Style](style.md) to change how it looks.
+"Unchanged" means the note already has the correct letter. Lowercase, size and formatting do not count as wrong, so a lowercase r stays even with **Replace existing stickings** on. Use [Style](style.md) to change how it looks.
 
 **"Already has another sticking"** means the note has a different letter or label, or more than one sticking. Check **Replace existing stickings** to replace it with one R or L. The new letter keeps the text size set at the start of the old sticking. Other formatting inside the text is lost.
 
-**"Linked staves have different stickings"** means the copies of a linked staff (two staves that show the same music) do not have exactly the same stickings. Even capital against lowercase, or a different size, counts as different. Natural leaves these notes alone, also with **Replace existing stickings** on, because MuseScore could change both copies. Make the stickings the same on both copies first. See [Linked staves](selections.md#linked-staves).
+**"Linked staves have different stickings"** means the copies of a linked staff (two staves that show the same music) do not have exactly the same stickings. Even capital against lowercase, or a different size, counts as different. Natural leaves these notes alone, also with **Replace existing stickings** on, because MuseScore could change both copies. To fix it, delete the stickings on this note on both copies, then apply again. See [Linked staves](selections.md#linked-staves).
 
 How to read the counts: [Unchanged and skipped](apply-undo.md#unchanged-and-skipped).
 
