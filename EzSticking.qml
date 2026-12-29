@@ -450,10 +450,12 @@ MuseScore {
     }
 
     // MuseScore registers its shortcuts application-wide, and R repeats the
-    // selection. Claim every key that could edit the score.
+    // selection. Claim every key that could edit the score. It also takes Tab,
+    // which reaches the Docs button here, and Space and Enter, which press it.
     function claimKey(event) {
-        event.accepted = turbo && (!!undoKey(event)
-            || !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
+        event.accepted = turbo && !!undoKey(event)
+            || (turbo || docsButton.activeFocus || event.key === Qt.Key_Tab)
+                && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
     }
 
     function undoTurbo(action) {
@@ -533,6 +535,7 @@ MuseScore {
         id: pane
         anchors.fill: parent
         focus: true
+        KeyNavigation.tab: docsButton
         onActiveFocusChanged: if (activeFocus && root.sourceScore) returnTimer.restart()
         // Covers this tab before Start and while paused.
         Keys.onShortcutOverride: function(event) { root.claimKey(event) }
@@ -541,26 +544,65 @@ MuseScore {
             id: frame
             anchors.fill: parent
             spacing: 6
-            TabBar {
-                id: tabs
+            RowLayout {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 32
-                currentIndex: 3
-                Repeater {
-                    model: ["Style", "Stems", "Accents", "Turbo", "Natural"]
-                    delegate: TabButton {
-                        required property string modelData
-                        text: modelData
-                        height: 32
-                        horizontalPadding: 2
+                spacing: 4
+                TabBar {
+                    id: tabs
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 32
+                    currentIndex: 3
+                    Repeater {
+                        model: ["Style", "Stems", "Accents", "Turbo", "Natural"]
+                        delegate: TabButton {
+                            required property string modelData
+                            text: modelData
+                            height: 32
+                            horizontalPadding: 1
+                        }
+                    }
+                    onCurrentIndexChanged: {
+                        // Each tab reads different rows. Drop the old ones first.
+                        root.rows = []
+                        root.tab = currentIndex
+                        // An issue on one tab must not disable the others.
+                        if (root.sourceScore || root.issue) root.loadScore()
                     }
                 }
-                onCurrentIndexChanged: {
-                    // Each tab reads different rows. Drop the old ones first.
-                    root.rows = []
-                    root.tab = currentIndex
-                    // An issue on one tab must not disable the others.
-                    if (root.sourceScore || root.issue) root.loadScore()
+                RoundButton {
+                    id: docsButton
+                    // A click must not take the keyboard from the pad.
+                    focusPolicy: Qt.TabFocus
+                    Keys.onTabPressed: focus = false
+                    Keys.onReturnPressed: clicked()
+                    Keys.onEnterPressed: clicked()
+                    Layout.preferredWidth: 22
+                    Layout.preferredHeight: 22
+                    // The tab bar draws its tabs 4 px low.
+                    Layout.topMargin: 8
+                    padding: 0
+                    flat: true
+                    text: "?"
+                    Accessible.name: "Docs"
+                    contentItem: Label {
+                        text: docsButton.text
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    background: Rectangle {
+                        radius: height / 2
+                        color: "transparent"
+                        border.width: docsButton.visualFocus ? 2 : 1
+                        border.color: docsButton.visualFocus ? palette.highlight : palette.windowText
+                    }
+                    ToolTip {
+                        visible: docsButton.hovered
+                        text: "Docs"
+                        y: docsButton.height + 4
+                        palette.toolTipBase: docsButton.palette.window
+                        palette.toolTipText: docsButton.palette.windowText
+                    }
+                    onClicked: Qt.openUrlExternally("https://lukasmanz.github.io/ezsticking/")
                 }
             }
             ScrollView {
