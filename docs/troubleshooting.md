@@ -89,7 +89,7 @@ Nothing was edited. The score or your selection was different from the preview. 
 
 ### "No changes made. Resolve the percussion warning above first."
 
-Nothing was edited. Usually the drum map does not match the notes: follow [Fix the drum map](drum-map.md#fix-the-drum-map). If the warning starts with "This MuseScore version does not expose", see [MuseScore version messages](#musescore-version-messages).
+Nothing was edited. Usually the drum map does not match the notes: follow [Fix the drum map](drum-map.md#fix-the-drum-map). If the warning starts with "Warning: This MuseScore version does not expose", see [MuseScore version messages](#musescore-version-messages).
 
 ### "The edit was applied, but the score does not match the preview. Review the score and use Undo if needed. The counts now show the current score."
 
@@ -113,7 +113,7 @@ MuseScore refused one change on the Accents page. The whole edit is cancelled. C
 
 ### "MuseScore could not update the sticking."
 
-MuseScore refused one change in Natural or Turbo. In Natural, the whole edit is cancelled. In Turbo, typing stops. Check the last letter, then click a single note to go on.
+MuseScore refused one change in Natural or Turbo. In Natural, the whole edit is cancelled. In Turbo, typing stops. Check the highlighted note and its sticking. Then select the note you want and click **Start**.
 
 ### "MuseScore could not find the note."
 
@@ -121,11 +121,11 @@ EzSticking could not reach a note in Natural or Turbo, so it wrote nothing. Sele
 
 ### "MuseScore could not select the note."
 
-Only in Turbo. Typing stops and the letter you just typed is not written. Check which note is highlighted, then click a single note to go on.
+Only in Turbo. Typing stops and the letter you just typed is not written. Check the highlighted note and its sticking. Then select the note you want and click **Start**.
 
 ## Turbo does not type
 
-Turbo only types while its frame is thick and blue and shows a bold line such as "Typing: Snare Drum, m. 1". If the frame is thin, select one note and click **Start**.
+A thick, highlighted frame means that Turbo has the keyboard. Look for "Typing:" before you enter letters, for example "Typing: Snare Drum, m. 1". If the frame is thin, select one note and click **Start**.
 
 ### "Select one note in the score to start typing."
 
@@ -137,14 +137,14 @@ Click one notehead. A whole measure, several notes, a rest or a letter does not 
 
 ### "Last note reached. Press ← to go back."
 
-You have written the last note in this voice. More letters are ignored so that the last one is not replaced by mistake. To correct it, press **←** once, then type the right letter. After Undo and Redo the message can be missing. The next letter then replaces the last one.
+You have written the last note in this voice. More letters are ignored so that the last one is not replaced by mistake. To correct it, press **←** once, then type the right letter. The message can be gone after you come back to Turbo or use Undo and Redo. The next letter then replaces the last one.
 
 ### Other causes
 
 | What you see | Why, and what to do |
 | --- | --- |
 | Clicking the same note after **Esc** does nothing | Turbo waits for a different note. Click another note, or click **Start**. |
-| Nothing starts while you enter notes | Turbo tries not to start by itself during note input. Leave note input, then click a note. |
+| Nothing starts while you enter notes | Turbo tries not to start by itself during note input, MuseScore's mode for adding notes. Press **Esc** in the score to leave it, then click a note. |
 | A drum map warning | Typing is blocked until you [fix the drum map](drum-map.md#fix-the-drum-map). |
 | The frame says "Typing:", but the letters do nothing | Your keyboard must produce the Latin letters R and L. Change the keyboard layout. |
 | Holding a key writes only one letter | This is on purpose. Press the key once for each note. |
@@ -158,7 +158,7 @@ See [Turbo](turbo.md) for all keys.
 In MuseScore, **R** repeats the selection. The score had the keyboard, not Turbo.
 
 1. Click the score and press **⌘Z** on a Mac or **Ctrl+Z** elsewhere until the extra music is gone.
-2. Click one note and wait for the thick blue frame and "Typing:".
+2. Click one note and wait for the thick frame and "Typing:".
 3. Then type.
 
 Turn on **Start when I select a note** so that clicking a note starts Turbo by itself. After **Esc**, the keys belong to MuseScore again as soon as you click the score.
@@ -216,7 +216,7 @@ Stems: EzSticking could not find out which notes the beam joins. Set these stems
 
 ### "Cannot read articulation"
 
-Accents: EzSticking could not read this mark or its position. Move it by hand in MuseScore.
+Accents: EzSticking could not read the mark, its position or its direction. Move it by hand in MuseScore.
 
 ## The result looks wrong
 

@@ -5,7 +5,7 @@ nav_order: 5
 
 # Natural: write stickings from the rhythm
 
-Natural writes R or L on every note you strike, based on where it falls in the beat. In 4/4, `1 e & a` is R L R L. A rest leaves a gap, and the other notes keep their hands.
+Natural writes R or L on every note you strike, based on where it falls in the beat. In 4/4, `1 e & a` is R L R L. If you play only some of these 16ths, each one keeps its hand.
 
 Before:
 
@@ -31,7 +31,7 @@ The letters are capitals. Change their case or size afterwards on the [Style](st
 | Option | What it does |
 | --- | --- |
 | **Selection** | Writes on the selected range, on any staff. See [Select a passage](selections.md#select-a-passage) |
-| **Entire score** | Writes on all unpitched percussion: instruments without definite notes, such as snare, tenors, bass drums, cymbals and drum set. Pitched instruments are left out |
+| **Entire score** | Writes on all unpitched percussion in the score, also on hidden staves: instruments without definite notes, such as snare, tenors, bass drums, cymbals and drum set. Pitched instruments are left out |
 | **Replace existing stickings** | Off: notes that have a different sticking are skipped. On: they get the Natural letter instead |
 
 **Marimba and other pitched instruments:** with **Entire score**, a score without unpitched percussion shows "No unpitched percussion found. Select the notes instead." Choose **Selection** and select the measures on the marimba staff.
@@ -40,7 +40,7 @@ The letters are capitals. Change their case or size afterwards on the [Style](st
 
 ## Counting rules
 
-Find your meter or rhythm. The hands in the table are for struck notes.
+Find your meter or rhythm. The table is for struck notes. In 4/4 and similar meters, the hands for 16ths and for tuplets apply as long as no note in that half beat falls between the 16ths. If one does, see [32nds and faster](#32nds-and-faster).
 
 | Meter or rhythm | Count | Hands |
 | --- | --- | --- |
@@ -76,9 +76,9 @@ Each half beat starts again with the right hand. The left hand plays the "e" and
 
 ### Rests and missing notes
 
-A note keeps the hand of its place when other notes are missing. In `1 e a` the "&" is missing, but the "a" is still an L. That gives R L L.
+With plain 16ths, a note keeps the hand of its place when other notes are missing. In `1 e a` the "&" is missing, but the "a" is still an L. That gives R L L.
 
-A selection works the same way. If your selection of 16ths starts on the "e", the first letter is L, because Natural always counts the whole bar.
+A selection works the same way. If your selection of plain 16ths starts on the "e", the first letter is L, because Natural always counts the whole bar. Notes outside the selection count too, so a 32nd just before it can change the hands inside.
 
 ### 32nds and faster
 
@@ -91,7 +91,7 @@ That is why adding or removing a 32nd can change another letter in the same half
 | 16th, 16th, 16th, 16th | R L R L |
 | 16th, 32nd, 32nd, 16th, 16th | R **R** L R L |
 
-Outside tuplets the count stops at 256ths, and faster notes share the hand of the 256th they fall in. Inside tuplets it can go finer, and such notes can get the wrong hand. See [Known limits](limits.md#stickings).
+Outside tuplets the count stops at 256ths, and faster notes share the hand of the 256th they fall in. Inside tuplets, notes that short can get the wrong hand. See [Known limits](limits.md#stickings).
 
 ### 6/8 and 3/8
 
@@ -99,9 +99,9 @@ The beat is a dotted quarter, and each beat starts on the right. 3/8 is one such
 
 ### Triplets and other tuplets
 
-A tuplet squeezes or stretches notes into a beat, such as three in the time of two. A triplet, quintuplet or septuplet starts with the hand of the place where it begins, then alternates. On a beat or "&" that is R, on an "e" or "a" it is L. A missing first note still counts, so a triplet on the beat without its first note is L R.
+A tuplet squeezes or stretches notes into a beat, such as three in the time of two. A triplet, quintuplet or septuplet starts with the hand of the place where it begins, then alternates. When the half beat is counted in 16ths, that is R on a beat or "&" and L on an "e" or "a". A finer count, with [32nds or faster notes](#32nds-and-faster) around the tuplet, can change the starting hand. A missing first note still counts, so a triplet on the beat without its first note is L R.
 
-Duplets and quadruplets count like `1 &` and `1 e & a`. A tuplet inside another tuplet starts with the hand of the note it replaces: a triplet whose middle note is split into three is R, L R L, R.
+Both notes of a duplet get the hand of the place where it begins: R R on a beat. A quadruplet starts with that hand and alternates: R L R L on a beat. A tuplet inside another tuplet starts with the hand of the note it replaces: a triplet whose middle note is split into three is R, L R L, R.
 
 ### Pickup bar
 
@@ -136,7 +136,7 @@ Stickings already on tied notes or grace notes stay as they are.
 
 "Unchanged" means the note already has the correct letter. Lowercase, size and formatting do not count as wrong, so a lowercase r stays even with **Replace existing stickings** on. Use [Style](style.md) to change how it looks.
 
-**"Already has another sticking"** means the note has a different letter or label, or more than one sticking. Check **Replace existing stickings** to replace it with one R or L. The new letter keeps the text size set at the start of the old sticking. Other formatting inside the text is lost.
+**"Already has another sticking"** means the note has a different letter or label, or more than one sticking. Check **Replace existing stickings** to replace it with one R or L. The new letter keeps the text size at the start of the old sticking, or of the first one if there are several. Other formatting inside the text is lost.
 
 **"Linked staves have different stickings"** means the copies of a linked staff (two staves that show the same music) do not have exactly the same stickings. Even capital against lowercase, or a different size, counts as different. Natural leaves these notes alone, also with **Replace existing stickings** on, because MuseScore could change both copies. To fix it, delete the stickings on this note on both copies, then apply again. See [Linked staves](selections.md#linked-staves).
 

@@ -21,7 +21,7 @@ The notes in the score do not match the drum map that is active now. This can ha
 
 So EzSticking makes no edits until the map matches. You can still choose options, see the counts and click **Apply**, but nothing is written. You then see "No changes made. Resolve the percussion warning above first."
 
-The whole score is checked, not only your selection, because one edit can redraw all of it. A bass drum problem can therefore stop you from editing snare letters. Grace notes, such as in flams, and kit changes in the middle of the piece are checked too.
+The whole score is checked, not only your selection, because one edit can redraw all of it. Only an instrument whose staves are all hidden is left out. A bass drum problem can therefore stop you from editing snare letters. Grace notes, such as in flams, and kit changes in the middle of the piece are checked too.
 
 ## Read Show details
 
@@ -46,12 +46,14 @@ The safest way is a `.drm` file of the original kit. If you do not have one, see
 
 1. Do not save over the score. Make a copy of the file on your computer and keep it safe.
 2. In MuseScore, click a note on the staff named in **Show details**.
-3. Press **N** to start note input. The percussion panel opens.
+3. Press **N**. This starts note input, MuseScore's mode for adding notes, and opens the percussion panel with the drum sounds. Do not type anything else in the score.
 4. Click **Customize kit**.
 5. Click **Load…** and choose the `.drm` file.
 6. Click **OK**. Do not click **Cancel**. You do not need **Apply**.
 7. Check that the notes are still on the right lines and have the right noteheads.
-8. Close EzSticking and open it again. The warning is gone if every note matches.
+8. Press **Esc** to leave note input. Close EzSticking and open it again. The warning is gone if every note matches.
+
+You can save the score when the notes look right **and** the warning is gone.
 
 If the list names more staves, do the same for each of them.
 
@@ -70,7 +72,7 @@ This works if **Show details** lists only lines such as "staff line 3 would beco
 4. Do the same for every other sound in the list, then click **OK**.
 5. Check the notes, then close EzSticking and open it again.
 
-If the list says "notehead would change" or "missing from the map", use a `.drm` file. EzSticking cannot tell you the old settings.
+If the list says "notehead would change" or "missing from the map", you need the `.drm` file. EzSticking cannot tell you the old settings.
 
 ### You clicked Cancel, or the notes have moved
 
@@ -78,24 +80,32 @@ Close the score without saving. Open it again and repeat the steps with **OK**.
 
 ### You already saved the score with the wrong drum map
 
-EzSticking shows no warning now, because the notes and the wrong map match. Load the original `.drm` file with the steps above and click **OK**. The notes go back to their lines and noteheads. If you have no `.drm` file, use an older copy of the score.
+The notes look wrong, but EzSticking shows no warning, because the notes and the wrong map match. **Show details** is not there either.
+
+1. Close EzSticking. Otherwise clicking a note can start Turbo, and Turbo catches the **N** key.
+2. Click a note of the drums that look wrong.
+3. Do steps 3 to 7 of [Fix the drum map](#fix-the-drum-map) with the original `.drm` file. The notes go back to their lines and noteheads.
+4. Save when the notes look right and EzSticking shows no warning.
+
+If you have no `.drm` file, use an older copy of the score, or ask the person who made it for the file. Without either, EzSticking cannot tell you how the notes looked before.
 
 ## Get a .drm file
 
 Do this on a computer where the kit works, with the original sound installed. If somebody else made the score, ask them to do it.
 
 1. Open the score. Check that the notes look right and that EzSticking shows no warning.
-2. Click a note of the kit and press **N**. The percussion panel opens.
-3. Click **Customize kit**, then **Save as…**.
-4. Save the `.drm` file and copy it to your computer.
+2. Close EzSticking, because Turbo can catch the **N** key.
+3. Click a note of the kit and press **N**. The percussion panel opens.
+4. Click **Customize kit**, then **Save as…**.
+5. Save the `.drm` file and copy it to your computer.
 
 ## What is not detected
 
 EzSticking only compares the staff line and the type of notehead. It never changes the drum map or the notes.
 
 - If a custom notehead symbol changed but the staff line did not, there may be no warning. Check special noteheads yourself.
-- Notes with a fixed line in MuseScore are not compared with the map.
-- A sound that is missing from the map gives no warning if its notes sit on the top line and have a normal type of notehead.
+- Notes with a fixed line in MuseScore are not compared with the map if the map has their sound.
+- A sound that is missing from the map gives a warning only if a note has a special type of notehead, or if it has no fixed line and does not sit on the top line.
 - Other kit settings, such as names, shortcuts and stem directions, are not compared.
 - An instrument is not checked while all its staves are hidden.
 

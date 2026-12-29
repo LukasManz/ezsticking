@@ -21,7 +21,7 @@ EzSticking was tested only with MuseScore Studio 4.7.8 on macOS. These are untes
 - **Only R, L, r and l.** EzSticking cannot write `RL`, `(R)`, foot letters or a letter for both hands. Add those with **Add → Text → Sticking**.
 - **No letters on grace notes** (the small notes of a flam or drag), and no separate letters for the notes of one chord. A chord gets one letter in each voice. A voice is one of up to four independent lines on a staff.
 - **No left-hand lead and no rudiment patterns.** Natural follows [fixed counting rules](natural.md#counting-rules). Type other hands in [Turbo](turbo.md).
-- **Extremely fast notes in tuplets** (256ths and shorter inside a quintuplet, for example) can get the wrong hand from Natural. Check them by eye.
+- **Extremely fast notes in tuplets** (256ths and shorter inside a tuplet, for example a quintuplet) can get the wrong hand from Natural. Check them by eye.
 - **Not during note input.** Finish entering notes first. Turbo tries not to start by itself during note input, but it can miss it. If it gets in the way, press Esc and turn off **Start when I select a note**.
 - **Only real sticking text.** R and L written as lyrics, fingerings or staff text are ignored and cannot be converted.
 
@@ -51,8 +51,7 @@ A drum map tells MuseScore which line and notehead each drum uses.
 - **R and L need a keyboard layout with Latin letters.** With a Russian or Greek layout, for example, the keys do nothing in Turbo and there is no message.
 - **The Tab key reaches only the ? button.** Use the mouse for the other controls.
 - **Light theme:** some page names and the **Start** button can be hard to read. This was seen after changing MuseScore's theme while the window was open.
-- **Undo and Redo on the last note in Turbo:** the last letter can lose its protection if the note had two stickings. If the frame does not say "Last note reached.", the next letter replaces it.
-- **Coming back to Turbo on the last note:** if you switch to another app and return, the last letter is no longer protected. The next letter you type replaces it.
+- **The last note in Turbo:** letters are ignored only while the frame says "Last note reached". The message can be gone after you leave the window and come back, or after Undo and Redo. The next letter then replaces the last one.
 - **Hidden side panel:** the window then covers the left edge of the page. Drag it away.
 
 Something missing here? [Report it](report-a-bug.md).

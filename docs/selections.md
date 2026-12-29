@@ -50,7 +50,7 @@ A voice is one of up to four independent lines on the same staff. A selection al
 | Page | Line | Included |
 | --- | --- | --- |
 | Style, Stems, Accents | "All staves and voices" | Every staff, also pitched instruments such as flute or piano |
-| Natural | "All unpitched percussion staves" | Only drums and other percussion that uses a drum map. Select the notes for a marimba or another pitched instrument. |
+| Natural | "All unpitched percussion staves" | Only drums and other unpitched percussion. Select the notes for a marimba or another pitched instrument. |
 
 The choice also stays when you change pages. If you used **Entire score** in Natural and then open Stems, **Apply** there also changes your pitched instruments. The window starts with **Selection** each time you open it.
 
@@ -78,7 +78,7 @@ If all selected staves have the same instrument name, that name appears once. Wi
 
 ## Notes moved to another staff
 
-Notes can be moved so that they are printed on the staff above or below. They still belong to the staff they came from. If selecting the staff where you see them does nothing, select the staff they came from. The reverse happens too: if you select a staff whose notes are printed on another staff, those notes change there.
+Notes can be moved so that they are printed on the staff above or below. They still belong to the staff they came from. If selecting the staff where you see them does nothing, select the staff they came from. It also works the other way round: if you select the staff they came from, they change too, although you see them on the other staff.
 
 ## Repeats
 

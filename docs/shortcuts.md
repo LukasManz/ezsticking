@@ -5,7 +5,7 @@ nav_order: 12
 
 # Keyboard shortcuts
 
-Most EzSticking keys belong to the [Turbo](turbo.md) page. They work while the frame there is thick and blue.
+Most EzSticking keys belong to the [Turbo](turbo.md) page. A thick, highlighted frame means that Turbo has the keyboard. Look for "Typing:" before you enter letters.
 
 ## Turbo keys
 
@@ -16,12 +16,12 @@ Most EzSticking keys belong to the [Turbo](turbo.md) page. They work while the f
 | Space | Moves to the next note without changing anything |
 | → | The same as Space |
 | ← | Moves to the previous note without changing anything |
-| Backspace (**delete** on a Mac keyboard) | Goes back one note and deletes its sticking. On the first note it does nothing |
+| Backspace (**delete** on a Mac keyboard) | Goes back one note and deletes its sticking. At "Last note reached" it deletes the sticking of the current note. Otherwise it does nothing if there is no note before |
 | ⌘Z on macOS, Ctrl+Z elsewhere | Undoes one step in MuseScore |
 | ⇧⌘Z on macOS, the standard Redo shortcut elsewhere | Redoes one step in MuseScore |
 | Esc | Stops typing. Space right after it starts again |
 
-After you type on the last note, letters are ignored. The first ← stays on that note so that you can correct it, and Backspace deletes its letter. See [The last note](turbo.md#the-last-note).
+While the frame says "Last note reached", letters are ignored. Look again after you come back to Turbo or use Undo and Redo, because the message can be gone. The next letter then replaces the last one. While the message is there, the first ← stays on that note so that you can correct it, and Backspace deletes its letter. See [The last note](turbo.md#the-last-note).
 
 **Held keys:** a held letter or Backspace counts once. Space, ← and → repeat.
 
@@ -48,7 +48,7 @@ While you are typing in Turbo, Tab does nothing. Press Esc first.
 When you click in the score, the keyboard belongs to MuseScore and its own shortcuts apply.
 
 {: .warning }
-In the score, **R** repeats the selection. It does not write a sticking. Check that the Turbo frame is thick and blue before you type.
+In the score, **R** repeats the selection. It does not write a sticking. Check that the Turbo frame is thick and says "Typing:" before you type.
 
 If **Start when I select a note** is on and the Turbo page is open, clicking a note gives the keyboard to EzSticking. Turn it off to use MuseScore's shortcuts while the window is open. See [Start, stop and start again](turbo.md#start-stop-and-start-again).
 

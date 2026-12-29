@@ -41,13 +41,13 @@ Yes. **Selection** leaves hidden staves out, unless they are linked to a staff y
 
 ### Why did another staff change too?
 
-It is probably a linked staff, which shows the same music as the one you selected. MuseScore copies stickings and stem directions between them. See [Linked staves](selections.md#linked-staves).
+It is probably a linked staff, which shows the same music as the one you selected. MuseScore copies stickings and stem directions between them. See [Linked staves](selections.md#linked-staves). Or the notes you see there belong to the staff you selected and are only printed on the other one. See [Notes moved to another staff](selections.md#notes-moved-to-another-staff).
 
 ## Typing with Turbo
 
 ### Why did R repeat my music?
 
-EzSticking was not listening, so MuseScore used its own shortcut. Undo it, then type only while you see the thick blue frame and **Typing**. See [Turbo](turbo.md).
+EzSticking was not listening, so MuseScore used its own shortcut. Undo it, then type only while you see the thick frame and **Typing**. See [Turbo](turbo.md).
 
 ### How do I stop it from starting every time I click a note?
 

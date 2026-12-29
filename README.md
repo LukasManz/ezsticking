@@ -15,7 +15,7 @@ EzSticking is a MuseScore Studio 4 plugin for percussion stickings. It types R a
 
 ## Tests
 
-The JavaScript tests use Node.js. The Python scripts launch MuseScore Studio 4.7.8 on macOS with temporary profiles. The first six verify exported scores. `regress.py`, `follow.py` and `docs.py` open real windows, so they need an unlocked screen and accessibility permission for the terminal. `follow.py` and `docs.py` also move the mouse. MuseScore runs in a macOS sandbox that keeps the tests away from your own settings and scores. Set the `MSCORE` environment variable to override the executable path.
+The JavaScript tests use Node.js. The Python scripts launch MuseScore Studio 4.7.8 on macOS with temporary profiles. The first six verify exported scores. `regress.py`, `follow.py` and `docs.py` open real windows, so they need an unlocked screen and accessibility permission for the terminal. `follow.py` and `docs.py` also move the mouse. The tests use temporary profiles and score copies, and a macOS sandbox blocks writes to your Documents, Preferences and MuseScore application support folders. Set the `MSCORE` environment variable to override the executable path.
 
 ```sh
 node --test tests/*.test.js

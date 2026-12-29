@@ -69,3 +69,78 @@ The visible options and buttons, error and status messages, variable warning fra
 **Not run** on Windows, Linux, other MuseScore versions, a second display or physical non-Latin keyboard. Not run with an actual missing commercial sound, a disk-loaded conflict without an undoable swap, or every possible device and host error. Not run against the public site or GitHub download and issue forms. Earlier host results in PLAN.md were used for installation, reload, removal, help navigation and loading a kit. The five JavaScript suites passed 175 tests during static review.
 
 **Summary** — 16 pages, 107 questions, 27 referenced images, 19 grouped findings across 12 pages. All nine requested test groups exercised. Three of four suspected behaviors reproduced, with h4 not reproduced.
+
+## Final check
+
+Reviewed all 16 complete pages and README.md at 4a74f7d, including the changes since bf2e41c. Checked the QML, all five JS modules, test harnesses, PLAN.md and the supplied 4.7.8 host results. All 175 Node tests passed. No new GUI runs. The reported saved-score test supports drum-map.md:81. Loading the original kit and confirming with OK also restored the missing sound.
+
+### Original findings
+
+“No” means at least one part remains. Letters refer to the corrections below.
+
+| # | Resolved | Result |
+| --- | --- | --- |
+| 1 | Yes | Already-open window covered. |
+| 2 | Yes | Immediate correction and post-Esc restart separated. |
+| 3 | Yes | Score focus distinguished from paused typing. Esc precedes disabling automatic start. |
+| 4 | No | End message covered, color still treated as fixed (A). |
+| 5 | No | Space and help keys corrected. First-note exception introduced (B). |
+| 6 | No | Same-letter changes still ruled out (C). |
+| 7 | No | Leading size clarified, which stacked entry supplies it remains ambiguous (D). |
+| 8 | No | Finer-count example correct, general rule still contradicts it (E). |
+| 9 | Yes | Outside and inside tuplets distinguished. |
+| 10 | No | Duplets separated, starting hand still unconditional (F). |
+| 11 | Yes | Both causes and all three properties covered on Accents. Troubleshooting still differs (G). |
+| 12 | Yes | Hidden links and suffix explained. |
+| 13 | Yes | Preview reasons, history and button states covered for dialog Undo. |
+| 14 | Yes | Unavailable size moved to skips. Remaining fallback no longer attributed to input fields. |
+| 15 | Yes | Manual line repair and safe recovery covered. |
+| 16 | No | Full warning corrected, fixed custom heads still excluded in prose (H). |
+| 17 | No | Unchanged items corrected, version branch quotes the wrong start (I). |
+| 18 | Yes | Part test and unreliable input detection reflected. |
+| 19 | No | Turbo, Limits and Troubleshooting cover lost protection. Shortcuts still states it unconditionally (J). |
+
+### Remaining errors and replacements
+
+A. **shortcuts.md:8** “They work while the frame there is thick and blue.” **troubleshooting.md:128** “Turbo only types while its frame is thick and blue and shows a bold line such as "Typing: Snare Drum, m. 1".” EzSticking.qml:742–743,762–765 uses the palette highlight. Use “A thick highlighted frame means Turbo has the keyboard. Look for ‘Typing:’ before entering letters.” Replace the same color requirement in quick-start.md:14,25, turbo.md:21,59,65, shortcuts.md:51, faq.md:50 and troubleshooting.md:161. Screenshot descriptions are accurate.
+
+B. **turbo.md:37, shortcuts.md:19** “On the first note it does nothing”. In a one-chord voice, the first is also the last. While protected, Backspace deletes in place (EzSticking.qml:503–512). Use “At ‘Last note reached’ it deletes the current sticking. Otherwise it does nothing if there is no previous note.”
+
+C. **turbo.md:53** “Moving is not a step, and neither is typing the same letter again.” Retyping can strip markup or remove duplicates (Turbo.js:55–60,75–81,87–99 and test h3 above). Use “Moving adds no step. Retyping adds one only if it changes the text, removes formatting or clears extra stickings.”
+
+D. **turbo.md:101, natural.md:139** “The new letter keeps the text size set at the start of the old sticking.” Both paragraphs cover multiple entries. Only the first supplies a size (Turbo.js:56–59,75–80, EzSticking.qml:279–281). Use “The new letter keeps the size in effect at the start of the first sticking.”
+
+E. **natural.md:8,79,81** “A rest leaves a gap, and the other notes keep their hands.” “A note keeps the hand of its place when other notes are missing.” “If your selection of 16ths starts on the "e", the first letter is L, because Natural always counts the whole bar.” Natural.js:35–46,120–141,146–165 counts all attacks in the voice before filtering. Direct Node check in 4/4 gave R L R L at ticks 0,120,240,360 and R R L R L with tick 180 added. Even a selection containing only tick 120 can start R. Use “In straight 4/4 sixteenths, rests leave gaps and e is L. Adding or removing the only finer attack in that half beat can change e, even if the attack is outside the selection.”
+
+F. **natural.md:102** “On a beat or "&" that is R, on an "e" or "a" it is L.” The same unconditional assignment appears in the triplet table. Natural.js:18–22,35–46,150–159 inherits the enclosing count. With attacks at 0 and 60 and a triplet starting at 120, the triplet is R L R. Use “With a straight 4/4 sixteenth count, a triplet starts R on the beat or & and L on e or a. A finer count can change that starting hand.” Qualify the table likewise.
+
+G. **troubleshooting.md:219** “Accents: EzSticking could not read this mark or its position.” Scan.js:285–297 also requires direction. Use “EzSticking could not read the mark, its position or its direction.”
+
+H. **drum-map.md:97** “Notes with a fixed line in MuseScore are not compared with the map.” Batch.js:277–286 and tests/batch.test.js:240–247 flag an unmapped custom head even on a fixed note. Use “For a sound in the map, fixed notes skip both checks. A missing sound triggers a warning for a custom head, or for a non-fixed note away from line 0.”
+
+I. **troubleshooting.md:92** ‘If the warning starts with "This MuseScore version does not expose", see [MuseScore version messages](#musescore-version-messages).’ EzSticking.qml:656 prefixes Batch.js:174–175. Use ‘If the warning starts with "Warning: This MuseScore version does not expose", see MuseScore version messages.’
+
+J. **shortcuts.md:24** “After you type on the last note, letters are ignored.” EzSticking.qml:438–445,461–468,503–512 and test h3 show that returning or undoing and redoing a duplicate removal can remove protection. Use “While ‘Last note reached’ is showing, letters are ignored. Check again after returning to Turbo or using Undo and Redo.”
+
+K. **troubleshooting.md:116,124** “Check the last letter, then click a single note to go on.” “Check which note is highlighted, then click a single note to go on.” Error handling remembers the selection just like Esc (EzSticking.qml:383–390,429–434,517–519). Clicking that same note cannot restart typing. Use “Check the highlighted note and its sticking. Select the note you want and click Start.”
+
+L. **README.md:18** “MuseScore runs in a macOS sandbox that keeps the tests away from your own settings and scores.” tests/host.py:30–41 sets a temporary home and denies writes under specific folders. It allows reads and does not block writes to scores everywhere. Use “The tests use temporary profiles and score copies. The macOS sandbox blocks writes to your Documents, Preferences and MuseScore application support folders.”
+
+### Cold-reader grading
+
+Graded all 107 against the questions as asked. A plausible cause labelled “probably” is valid, so Q87 passes. A HARD label alone is not a mistake. The last column says whether current wording could still produce the error.
+
+| Answer | Correction | Still likely? |
+| --- | --- | --- |
+| Q15 | Entire score includes hidden staves subject to Natural’s unpitched-only filter (EzSticking.qml:139–143). | No in FAQ and the scope table. Hidden staves alone still generalizes. |
+| Q38 | Only actual edits add Undo steps. An identical plain letter adds none (C). | No for this blanket claim. Turbo now has the narrower error C. |
+| Q40 | A click on the still-selected note may do nothing. Click Start to resume (K). | Yes in Troubleshooting. Turbo gives the reliable route. |
+| Q45 | An e can be R when the half beat has a finer count (E). | Yes. |
+| Q50 | A triplet on e or a can start R (F). | Yes. |
+| Q51 | A duplet repeats its inherited starting hand. R R on the beat, L L at an L position (Natural.js:18–22,35–46). | Yes in the prose. The dotted-beat table example is correct. |
+| Q86 | Automatic preserves nudges but “only resets the side” omits the reset of symbol direction (Batch.js:32–38). | No. Accents now gives both effects. |
+| Q89 | Unreadable direction alone suffices (G). | Yes in Troubleshooting, no on Accents. |
+| Q100 | The check extends beyond the selection but skips fully hidden parts (Batch.js:178–184,198–201). | Yes in the opening explanation. What is not detected gives the exception. |
+| Q105 | Manual staff-line repair only addresses line conflicts. For missing sounds or changed heads get the original kit. After saving, reload that kit and confirm with OK, or recover an older copy (host tests e–f and supplied saved-score result). | No. Both recovery paths are now explicit. |
+
+**Summary** — 16 pages plus README reviewed. 10 of 19 findings fully resolved, 9 partly resolved. 12 correction groups. 97 of 107 cold answers accepted, 10 misleading or incomplete.
