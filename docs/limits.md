@@ -5,7 +5,7 @@ nav_order: 15
 
 # Known limits
 
-What EzSticking 0.6.0 cannot do, and what nobody has tested yet.
+What EzSticking 0.7.0 cannot do, and what nobody has tested yet.
 
 ## Not tested
 

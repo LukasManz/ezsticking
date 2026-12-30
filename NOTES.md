@@ -1,6 +1,6 @@
 # EzSticking maintenance notes
 
-Branch `overnight_reliability`, 2026-12-30, from `natural_note_entry` (6b58b15). Nothing was pushed, and the installed plugin was not changed.
+Branch `overnight_reliability`, 2026-12-30, from `natural_note_entry` (6b58b15). Published as 0.7.0. The installed plugin was not changed.
 
 ## Summary
 
@@ -67,7 +67,6 @@ Copy the six plugin files over the installed ones, choose **Reload plugins**, an
 - **Non-Latin keyboards.** R and L do nothing on a Russian or Greek layout, without a message.
 - **Rare noteheads.** A note with a head that the plugin API does not name, such as a Swiss flam, on a drum that is missing from the map always blocks edits, even when they are safe. Allowing it means relying on an internal MuseScore number.
 - **Note input.** Turbo cannot see rhythm, repitch, real-time and timewise input if their toolbar buttons are hidden, so it may take the keyboard there.
-- **Version number.** Still 0.6.0. Raise it before a release.
 
 ### Ideas, not built
 

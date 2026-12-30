@@ -85,5 +85,4 @@ Branch `docs`. Claude leads, GPT-6.3 Astra writes the questions and checks facts
 ## Open problems
 
 - Not run: Windows, Linux, other MuseScore versions, a second monitor, two open scores, Undo after autosave, a real non-Latin keyboard, a commercial sound that is really missing, the **Edit shortcut** dialog and the public site.
-- `main` on GitHub is already 0.6.0, so the version does not tell users whether they have the "?" build. Raise it before a release.
 - The repository has no licence file and no releases. The docs tell users to download the source.

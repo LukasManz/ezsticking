@@ -1,6 +1,6 @@
 # EzSticking | MuseScore 4 plugin specification
 
-**Status** — Version 0.6.0 · **Needs** — MuseScore Studio 4.7 or later · **Test target** — 4.7.8 on macOS
+**Status** — Version 0.7.0 · **Needs** — MuseScore Studio 4.7 or later · **Test target** — 4.7.8 on macOS
 
 A percussion arranger can restyle every supported sticking in the open score in one operation. The Style page keeps the written hands and rhythms intact. Changing a style takes one choice and one click, with one Undo to restore the original score.
 

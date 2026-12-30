@@ -12,7 +12,7 @@ MuseScore {
     id: root
     title: "EzSticking"
     description: "Type, generate and style percussion stickings, set stem direction or position accents."
-    version: "0.6.0"
+    version: "0.7.0"
     pluginType: "dialog"
     categoryCode: "composing-arranging-tools"
     requiresScore: true
