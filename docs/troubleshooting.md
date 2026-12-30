@@ -119,21 +119,33 @@ MuseScore refused one change in Natural or Turbo. In Natural, the whole edit is 
 
 EzSticking could not reach a note in Natural or Turbo, so it wrote nothing. Select the passage or the note again and retry.
 
+### "The drum map puts this sound in voice 2. Select a note or rest there."
+
+The number can differ. When you [enter notes](turbo.md#enter-notes), MuseScore puts each drum in the voice that its drum map names. Nothing was written. Select a note or rest in that voice, or enter the note in MuseScore.
+
+### "The drum map has no sound for voice 2."
+
+The number can differ. The selected voice has no earlier note to copy, and the drum map puts all its drums in other voices. Nothing was written. Select a note or rest in another voice.
+
+### "MuseScore could not enter the note."
+
+Nothing was written. Select the note or rest again and retry, or enter the note in MuseScore.
+
 ### "MuseScore could not select the note."
 
 Only in Turbo. Typing stops and the letter you just typed is not written. Check the highlighted note and its sticking. Then select the note you want and click **Start**.
 
 ## Turbo does not type
 
-A thick, highlighted frame means that Turbo has the keyboard. Look for "Typing:" before you enter letters, for example "Typing: Snare Drum, m. 1". If the frame is thin, select one note and click **Start**.
+A thick, highlighted frame means that Turbo has the keyboard. Look for "Typing:" before you enter letters, for example "Typing: Snare Drum, m. 1". If the frame is thin, select one note or rest and click **Start**.
 
-### "Select one note in the score to start typing."
+### "Select one note or rest in the score to start typing."
 
-Click one notehead. A whole measure, several notes, a rest or a letter does not start Turbo. You also see this after **Esc** and after you change to another score.
+Click one notehead or rest. A whole measure, several notes or a letter does not start Turbo. You also see this after **Esc** and after you change to another score.
 
-### "Select one note in the score, then click Start."
+### "Select one note or rest in the score, then click Start."
 
-**Start when I select a note** is off. Click one notehead, then **Start** or the frame.
+**Start when I select a note** is off. Click one notehead or rest, then **Start** or the frame.
 
 ### "Last note reached. Press ← to go back."
 
@@ -143,12 +155,12 @@ You have written the last note in this voice. More letters are ignored so that t
 
 | What you see | Why, and what to do |
 | --- | --- |
-| Clicking the same note after **Esc** does nothing | Turbo waits for a different note. Click another note, or click **Start**. |
+| Clicking the same note after **Esc** does nothing | Turbo waits for a different selection. Click another note or rest, or click **Start**. |
 | Nothing starts while you enter notes | Turbo tries not to start by itself during note input, MuseScore's mode for adding notes. Press **Esc** in the score to leave it, then click a note. |
 | A drum map warning | Typing is blocked until you [fix the drum map](drum-map.md#fix-the-drum-map). |
-| The frame says "Typing:", but the letters do nothing | Your keyboard must produce the Latin letters R and L. Change the keyboard layout. |
+| The frame says "Typing:", but the letters do nothing | R and L do nothing on a rest. On a note, your keyboard must produce the Latin letters R and L. Change the keyboard layout. |
 | Holding a key writes only one letter | This is on purpose. Press the key once for each note. |
-| It skips a note | It follows one voice and passes over rests and grace notes. Click the note you want. |
+| It skips a note | When typing letters, Turbo follows one voice and passes over rests and grace notes. Click the note you want. |
 | It stops on a tied note | Press **Space** to pass it. |
 
 See [Turbo](turbo.md) for all keys.
@@ -161,7 +173,7 @@ In MuseScore, **R** repeats the selection. The score had the keyboard, not Turbo
 2. Click one note and wait for the thick frame and "Typing:".
 3. Then type.
 
-Turn on **Start when I select a note** so that clicking a note starts Turbo by itself. After **Esc**, the keys belong to MuseScore again as soon as you click the score.
+Turn on **Start when I select a note** so that clicking a note or rest starts Turbo by itself. After **Esc**, the keys belong to MuseScore again as soon as you click the score.
 
 ## Something was skipped
 
@@ -223,7 +235,8 @@ Accents: EzSticking could not read the mark, its position or its direction. Move
 | What you see | Why, and what to do |
 | --- | --- |
 | Natural gives R R for two eighths | Each half beat starts with the right hand. See the [counting rules](natural.md#counting-rules). |
-| A lowercase r stays after Natural | The letter already names the correct hand, so it counts as unchanged. Change the case on the [Style](style.md) page. |
+| Triplets or 6/8 stay R L R, R L R | They are probably old letters. Turn on [**Replace existing stickings**](natural.md#skipped-and-unchanged) and apply again. New ones [alternate](natural.md#triplets-and-other-tuplets): R L R, L R L. |
+| A lowercase r stays after Natural | Turn on [**Replace existing stickings**](natural.md#skipped-and-unchanged) for plain capitals. Use [Style](style.md) to change case alone. |
 | Letters have different sizes after you changed the case | Case styles keep the sizes. Check **Set a common text size** and apply again. |
 | An accented letter did not get bigger | Only a separate accent (>) or marcato (^) on the same note and voice counts. A combined sign, such as accent with staccato in one symbol, does not. See [Style](style.md). |
 | Stems shows changes, but the stems already point up | They point up automatically. **Up** makes the direction fixed. See [Stems](stems.md). |

@@ -2,7 +2,7 @@
 
 # EzSticking
 
-EzSticking is a MuseScore Studio 4 plugin for percussion stickings. It types R and L with one key per note or writes them from the rhythm. It also changes their case and size, sets stem direction and moves accents above or below the staff. This is version 0.6.0, tested with MuseScore Studio 4.7.8 on macOS.
+EzSticking is a MuseScore Studio 4 plugin for percussion stickings. It types R and L with one key per note or writes them from the rhythm. You can also [enter notes with stickings](docs/turbo.md#enter-notes). It changes their case and size, sets stem direction and moves accents above or below the staff. This is version 0.6.0, tested with MuseScore Studio 4.7.8 on macOS.
 
 **[Read the docs](https://lukasmanz.github.io/ezsticking/)** for every page, option and message.
 

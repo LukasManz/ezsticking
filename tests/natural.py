@@ -87,7 +87,7 @@ def run(home):
     assert [hands([linked.findall("Staff")[i].find("Measure/voice")]) for i in range(2)] == [EXPECTED[0]] * 2
     close = read_score(home / "dense.mscz")
     assert [hands(s.findall("Measure/voice")) for s in close.findall("Staff")] == [("RL" * 10)[:17], ("RL" * 10)[:19]]
-    for name, expected in (("meters", ["RRR" + "R" + "RLRRL"]), ("local", ["RRR", "RLR" * 7])):
+    for name, expected in (("meters", ["RRR" + "R" + "RLRLR"]), ("local", ["RRR", ("RL" * 11)[:21]])):
         got = [hands(s.findall("Measure/voice")) for s in read_score(home / (name + ".mscz")).findall("Staff")]
         assert got == expected, (name, got)
     print("natural OK")

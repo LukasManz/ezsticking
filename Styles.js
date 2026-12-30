@@ -112,21 +112,24 @@ function planAccents(rows, anchor) {
     return result
 }
 
-// Existing stickings stay unless replace is set. Case, size and other formatting
-// belong to the Style page, so they do not make a hand wrong.
-function planNatural(rows, replace) {
+// Existing stickings stay unless replace is set. Then all become plain capitals,
+// except for their size. Left swaps the hands for a left-hand lead.
+function planNatural(rows, replace, left) {
     var result = { changes: [], unchanged: 0, skipped: 0, reasons: {} }
     for (var i = 0; i < rows.length; ++i) {
         var row = rows[i]
+        var hand = left ? (row.hand === "R" ? "L" : "R") : row.hand
+        var text = row.texts[0]
         if (row.uneven)
             // MuseScore can add, change or delete on the linked staves too.
             skip(result, "Linked staves have different stickings")
-        else if (row.texts.length === 1 && row.texts[0].replace(/<[^>]*>/g, "").trim().toUpperCase() === row.hand)
+        else if (row.texts.length === 1 && (replace ? text.replace(/^<font size="[^"]*"\s*\/>/, "")
+                : text.replace(/<[^>]*>/g, "").trim().toUpperCase()) === hand)
             result.unchanged++
         else if (row.texts.length && !replace)
             skip(result, "Already has another sticking")
         else
-            result.changes.push({ element: row.element, place: row.place, hand: row.hand })
+            result.changes.push({ element: row.element, place: row.place, hand: hand })
     }
     return result
 }

@@ -19,6 +19,7 @@ The window has five pages. Click a name at the top to switch. The name without a
 
 | I want to... | Page |
 | --- | --- |
+| Enter notes and their stickings together | [Turbo note entry](turbo.md#enter-notes) |
 | Type my own R and L, one key per note | [Turbo](turbo.md) |
 | Fill in the hands from the rhythm | [Natural](natural.md) |
 | Make letters uppercase, lowercase, bigger or smaller | [Style](style.md) |

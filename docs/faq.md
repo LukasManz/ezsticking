@@ -33,7 +33,7 @@ Usually because one note, or notes picked one by one, are selected. Select a con
 
 ### Can I change only one voice?
 
-Not on Style, Stems, Accents or Natural. They take every voice (independent line) on the selected staves. Turbo stays in the voice of the note you click. See [Selections](selections.md).
+Not on Style, Stems, Accents or Natural. They take every voice (independent line) on the selected staves. Turbo stays in the voice of the note or rest you click. See [Selections](selections.md).
 
 ### Does Entire score change hidden staves too?
 
@@ -51,7 +51,7 @@ EzSticking was not listening, so MuseScore used its own shortcut. Undo it, then 
 
 ### How do I stop it from starting every time I click a note?
 
-Turn off **Start when I select a note**. EzSticking remembers this. After that, select a note and click **Start** when you want to type. See [Turbo](turbo.md).
+Turn off **Start when I select a note**. EzSticking remembers this. After that, select a note or rest and click **Start** when you want to type. See [Turbo](turbo.md).
 
 ### How do I fix a wrong letter?
 
@@ -69,15 +69,15 @@ Yes. Open **Natural**, choose **Entire score**, check the counts and click **App
 
 ### Why did I get R R for two eighth notes?
 
-In 4/4, "1 &" are both right-hand counts, and the left hand plays "e" and "a". Each hand follows the place in the beat, not simply left after right. See [Counting rules](natural.md#counting-rules).
+With **Right** in 4/4, "1 &" are both right-hand counts, and the left hand plays "e" and "a". Each hand follows the place in the beat, not simply left after right. See [Counting rules](natural.md#counting-rules).
 
 ### Can I start with the left hand or use a rudiment?
 
-Natural has no option for that. Type those hands in [Turbo](turbo.md).
+Set **Lead** to **Left** in [Natural](natural.md#options) or [Turbo](turbo.md#enter-notes). For a rudiment, type the letters yourself in Turbo.
 
 ### Why did it skip notes that already have a letter?
 
-Natural keeps letters that are already there. Check **Replace existing stickings** to change them. See [Natural](natural.md).
+Natural keeps letters that are already there. Turn on [**Replace existing stickings**](natural.md#skipped-and-unchanged) for plain capitals.
 
 ## Letters, stems and accents
 
