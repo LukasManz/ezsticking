@@ -10,7 +10,7 @@ Type your first sticking in about two minutes. You need EzSticking [installed an
 1. Open the full score, not a part (the separate sheet for one player).
 2. Choose **Plugins → Composing/arranging tools → EzSticking**. A small window opens at the top left on its **Turbo** page.
 
-   ![The Turbo page with the message: Select one note in the score to start typing](assets/images/turbo-waiting.png){: width="300" }
+   ![The Turbo page waiting for a selection](assets/images/turbo-waiting.png){: width="300" }
 3. Click the first note you want to letter. Wait for a thick, highlighted frame and the word **Typing**.
 
    ![The Turbo page with a blue frame and the text: Typing: Snare Drum, m. 1](assets/images/turbo-typing.png){: width="300" }

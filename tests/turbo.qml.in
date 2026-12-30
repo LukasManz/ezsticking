@@ -42,7 +42,169 @@ function chords(track) {
     return result
 }
 
+// Stickings and rests in a voice, with the length of each in 32nds.
+function voice(track) {
+    var result = []
+    for (var segment = curScore.firstSegment(); segment; segment = segment.next) {
+        var element = segment.elementAt(track)
+        if (!element || element.type !== Element.CHORD && element.type !== Element.REST) {
+            check(!Turbo.stickingAt({ segment: segment, track: track }), "sticking without a note at " + segment.tick)
+            continue
+        }
+        var sticking = Turbo.stickingAt({ segment: segment, track: track })
+        result.push((element.type === Element.REST ? "-" : sticking ? sticking.text : ".") + element.actualDuration.ticks / 60)
+    }
+    return result.join(" ")
+}
+
+function restAt(tick, track) {
+    for (var segment = curScore.firstSegment(); segment; segment = segment.next)
+        if (segment.tick === tick && segment.elementAt(track) && segment.elementAt(track).type === Element.REST)
+            return segment.elementAt(track)
+}
+
+function startAt(tick, track) {
+    selectNote1(restAt(tick, track))
+    startTurbo()
+}
+
+function testEntry() {
+    // Four 4/4 bars: rests, rests, twelve triplet rests, rests.
+    function has(expected, name) { check(!notice && voice(0).indexOf(expected) === 0, name + ": " + voice(0)) }
+    tabs.currentIndex = 3
+    startAt(0, 0)
+    check(!notice && turboPlace === "Drums, m. 1", "starts on a rest")
+    type("RL")
+    has("-32 -32", "no letters on a rest")
+    type("3333")
+    has("R2 L2 R2 L2 -8 -16", "16ths")
+    type("44")
+    has("R2 L2 R2 L2 R4 R4 -16", "eighths")
+    enterNote(4)
+    has("R2 L2 R2 L2 R4 R4 R8 -8 -32", "quarter")
+    press(0, "4", { isAutoRepeat: true })
+    // The second 32nd turns the first one from L into R.
+    type("32")
+    has("R2 L2 R2 L2 R4 R4 R8 R2 L1 -1 -4 -32", "one 32nd")
+    type("2")
+    has("R2 L2 R2 L2 R4 R4 R8 R2 R1 L1 -4 -32", "two 32nds")
+    startAt(1680, 0)
+    type("5")
+    // Tied over the bar line, so only its start gets a letter.
+    has("R2 L2 R2 L2 R4 R4 R8 R2 R1 L1 R4 .4 -4", "over the bar line")
+    check(turboPlace === "Drums, m. 2", "goes on after the tie " + turboPlace)
+    startAt(3840, 0)
+    type("444444")
+    check(voice(0).replace(/2\.6+\d/g, "t").indexOf("Rt Lt Rt Lt Rt Lt -t") > 0, "triplets alternate " + voice(0))
+
+    // A longer note takes the stickings under it away, voice() checks that.
+    selectNote1(chords(0)[0].notes[0])
+    startTurbo()
+    type("5")
+    has("R8 R4 R4 R8", "overwrites four 16ths")
+    // MuseScore keeps the end of the eighth as another 16th.
+    type("3")
+    has("R8 R2 L2 R4", "splits an eighth")
+    // Two 32nds change the count of the 16th before them, unless its letter was typed otherwise.
+    type("2")
+    has("R8 R2 R1 L1 R4", "recounts")
+    press(Qt.Key_Left)
+    press(Qt.Key_Left)
+    type("L")
+    type("3")
+    has("R8 L2 L2 R4", "keeps a typed letter")
+
+    // Filling a gap before a run turns the run over, also in the next bar.
+    startAt(4800, 0)
+    type("444444")
+    curScore.startCmd("Triplets in the last bar")
+    var last = curScore.newCursor()
+    last.track = 0
+    last.rewindToTick(5760)
+    last.setDuration(1, 8)
+    last.addTuplet(fraction(3, 2), fraction(1, 4))
+    curScore.endCmd()
+    startAt(5760, 0)
+    type("444")
+    check(/ R\S+ L\S+ R\S+ -8 -16$/.test(voice(0)), "run into the last bar " + voice(0))
+    curScore.startCmd("Empty the third triplet")
+    chords(0).filter(function(c) { return c.parent.tick >= 4800 && c.parent.tick < 5280 }).forEach(function(c) {
+        Turbo.write(curScore, root, { segment: c.parent, track: 0 }, "")
+        removeElement(c)
+    })
+    Natural.scan(curScore).filter(function(row) { return row.track === 0 && row.tick >= 5280 }).forEach(function(row) {
+        Turbo.write(curScore, root, row.place, row.hand)
+    })
+    curScore.endCmd()
+    check(hands(0).slice(-6) === "RLRLRL", "a new run " + hands(0))
+    startAt(4800, 0)
+    type("4")
+    check(hands(0).slice(-7) === "RLRLRLR", "turned over, also after the bar line " + hands(0))
+
+    // Elsewhere, a sticking on a tied note stays, and the selected note of a chord sounds.
+    var tied = chords(0).filter(function(c) { return c.parent.tick === 1920 })[0]
+    curScore.startCmd("Label a tied note")
+    Turbo.write(curScore, root, { segment: tied.parent, track: 0 }, "L")
+    var low = newElement(Element.NOTE)
+    low.pitch = 37
+    chords(0)[0].add(low)
+    curScore.endCmd()
+    selectNote1(Array.from(chords(0)[0].notes).filter(function(n) { return n.pitch === 38 })[0])
+    startTurbo()
+    type("5")
+    check(chords(0)[0].notes.length === 1 && chords(0)[0].notes[0].pitch === 38, "keeps the selected drum")
+    check(Turbo.stickingAt({ segment: tied.parent, track: 0 }).text === "L", "keeps a sticking on a tied note")
+
+    leftLead.checked = true
+    startAt(5760 + 480, 0)
+    type("33335")
+    check(/ L2 R2 L2 R2 L8 -8$/.test(voice(0)), "left-hand lead " + voice(0))
+    leftLead.checked = false
+    type("5533")
+    check(/ L8 R8$/.test(voice(0)) && atEnd, "stops at the end " + voice(0))
+
+    // The map keeps the snare in voice 1.
+    curScore.startCmd("Voice 2")
+    var cursor = curScore.newCursor()
+    cursor.track = 0
+    cursor.rewindToTick(0)
+    cursor.track = 1
+    cursor.setDuration(1, 1)
+    cursor.addRest()
+    curScore.endCmd()
+    var before = voice(0)
+    startAt(0, 1)
+    type("5")
+    check(notice.indexOf("no sound for voice 2") > 0 && voice(0) === before, "wrong voice")
+    console.log("EzSticking passed entry")
+}
+
+// Two empty bars of 9/8.
+function testCompound() {
+    tabs.currentIndex = 3
+    startAt(0, 0)
+    type("444444")
+    check(!notice && voice(0).indexOf("R4 L4 R4 L4 R4 L4 -") === 0, "eighths in 9/8 " + voice(0))
+    type("444444444444")
+    check(!notice && hands(0) === "RLRLRLRLRLRLRLRLRL", "over the bar line " + voice(0))
+    // One note on a beat restarts the run after it, also in the next bar.
+    curScore.startCmd("Leave one note on the second beat")
+    chords(0).slice(4, 6).forEach(function(c) {
+        Turbo.write(curScore, root, { segment: c.parent, track: 0 }, "")
+        removeElement(c)
+    })
+    Natural.scan(curScore).forEach(function(row) { Turbo.write(curScore, root, row.place, row.hand) })
+    curScore.endCmd()
+    check(hands(0) === "RLR" + "R" + "RLR" + "LRLRLRLRL", "restarted " + hands(0))
+    startAt(960, 0)
+    type("4")
+    check(hands(0) === "RLR" + "LR" + "RLR" + "LRLRLRLRL", "joined again " + hands(0))
+    console.log("EzSticking passed compound")
+}
+
 function testDialog() {
+    if (curScore.scoreName.split(".")[0] === "compound") { testCompound(); return }
+    if (curScore.scoreName.split(".")[0] === "entry") { testEntry(); return }
     tabs.currentIndex = 3
     check(turbo && !issue && !preview && !buttons.visible, "tab")
     startTurbo()
@@ -64,6 +226,10 @@ function testDialog() {
         check(hands(0).indexOf("RL") === 0 && hands(4).indexOf("RL") === 0, "linked staff " + hands(4))
         press(Qt.Key_Backspace)
         check(hands(0).indexOf("R.") === 0 && hands(4).indexOf("R.") === 0, "linked delete " + hands(4))
+        selectNote1(stops[1].notes[0])
+        startTurbo()
+        type("2")
+        check(!notice && hands(0) === hands(4) && /^RR/.test(hands(0)), "linked entry " + hands(0) + " " + hands(4))
         console.log("EzSticking passed linked")
         return
     }
@@ -86,7 +252,7 @@ function testDialog() {
     press(0, "R", { isAutoRepeat: true })
     press(Qt.Key_Backspace, "", { isAutoRepeat: true })
     press(0, "x")
-    press(0, "5")
+    press(0, "7")
     check(hands(0).indexOf("RLr.L.") === 0, "ignores held and unknown keys")
     type("RLRLRLRLRLRLRLR")
     check(atEnd && hands(0) === "RLr.LRLRLRLRLRLRLRLR", "end " + hands(0))

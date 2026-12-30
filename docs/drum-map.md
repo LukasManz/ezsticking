@@ -103,7 +103,7 @@ Do this on a computer where the kit works, with the original sound installed. If
 
 ## What is not detected
 
-EzSticking only compares the staff line and the type of notehead. It never changes the drum map or the notes.
+The drum map check only compares the staff line and the type of notehead. It never changes the drum map or the notes.
 
 - If a custom notehead symbol changed but the staff line did not, there may be no warning. Check special noteheads yourself.
 - A note can be fixed to one line in MuseScore, so that the map does not move it. Such a note is not compared with the map if the map has its sound.

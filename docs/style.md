@@ -7,7 +7,9 @@ nav_order: 6
 
 The **Style** page changes the case (R or r) and the text size of stickings that are already in your score. It never swaps hands: a right stays a right, a left stays a left.
 
-It does not add letters. To add some, use [Turbo](turbo.md) or [Natural](natural.md).
+Apply Style after [Natural](natural.md#skipped-and-unchanged) if you use **Replace existing stickings**, which makes letters plain capitals.
+
+Style does not add letters. To add some, use [Turbo](turbo.md) or [Natural](natural.md).
 
 ## The four styles
 

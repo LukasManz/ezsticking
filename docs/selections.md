@@ -5,7 +5,7 @@ nav_order: 9
 
 # Selections, voices and staves
 
-**Style**, **Stems**, **Accents** and **Natural** change the measures you select, on the staves you select. Choose **Entire score** to change everything at once. [Turbo](turbo.md) is different: it starts from one selected note.
+**Style**, **Stems**, **Accents** and **Natural** change the measures you select, on the staves you select. Choose **Entire score** to change everything at once. [Turbo](turbo.md) is different: it starts from one selected note or rest.
 
 ![MuseScore with measure 1 of the snare drum and bass drum inside one blue box. The EzSticking window shows the line "Snare Drum – Bass Drum, m. 1".](assets/images/selection.png){: width="700" }
 
@@ -32,7 +32,7 @@ If the line does name your measures and **Apply** is still grey, see [Apply is g
 A selection can start and end anywhere in a measure. Click the first note, then hold **Shift** and click the last note you want. The next downbeat stays as it is unless it is inside the box.
 
 - Grace notes (the small notes before a main note) go with their main note.
-- [Natural](natural.md) still counts from the start of the measure, so a selection that starts on the "e" does not start on the wrong hand.
+- [Natural](natural.md#counting-rules) counts notes outside the selection too, so a selection that starts on the "e" does not start on the wrong hand.
 - [Stems](stems.md) skips a beam, the bar that joins short notes, if part of it is outside the selection.
 
 ## Staves that are not next to each other
@@ -41,7 +41,7 @@ The box always includes the visible staves in between. To change the snare and b
 
 ## Voices
 
-A voice is one of up to four independent lines on the same staff. A selection always includes every voice on its staves, so you cannot format only voice 2. To type letters for one voice, use [Turbo](turbo.md). It stays in the voice of the note you selected.
+A voice is one of up to four independent lines on the same staff. A selection always includes every voice on its staves, so you cannot format only voice 2. To type letters for one voice, use [Turbo](turbo.md). It stays in the voice of the note or rest you selected.
 
 ## Entire score
 

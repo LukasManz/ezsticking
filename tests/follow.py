@@ -9,6 +9,7 @@ import tempfile
 import time
 
 from natural import SCORE
+from turbo import ENTRY
 from window import Gui, ROOT
 
 STATE = """
@@ -50,7 +51,7 @@ def main():
             main_window, own = g.bounds("follow"), g.bounds("EzSticking")
             state = g.js(STATE)
             check(state["page"] == 3 and not state["typing"], "opens on Turbo, waiting", state)
-            check(own[0] == main_window[0] and own[1] > main_window[1] + 60 and own[2] <= 300 and own[3] < 220,
+            check(own[0] == main_window[0] and own[1] > main_window[1] + 60 and own[2] <= 300 and own[3] < 275,
                   "opens small, at the top left, below the toolbars", (main_window, own))
 
             state = pick(BAR)
@@ -154,6 +155,26 @@ def main():
             g.open_plugin()
             time.sleep(0.5)
             check(g.js("return tab") == 3, "opens again after closing")
+
+        rests = folder / "rests" / "entry.mscx"
+        rests.parent.mkdir()
+        rests.write_text(ENTRY)
+        with Gui(rests, page=None) as g:
+            g.click("click", *g.note_at(0))
+            time.sleep(0.5)
+            check(g.js(STATE)["typing"], "clicking a rest starts typing")
+            g.key("3"), g.key("3")
+            check(g.js(STATE)["letters"] == "0R 120L", "number keys enter notes", g.js(STATE))
+            for item in ("lengths.itemAt(1)", "leftLead"):
+                x, y = g.js(f"var p = {item}.mapToGlobal(9, {item}.height / 2); return [p.x, p.y]")
+                g.click("click", x, y)
+            g.key("4"), g.key("4")
+            state = g.js(STATE)
+            check(state["typing"] and state["letters"] == "0R 120L 240R 480L 720L", "buttons and Lead keep the keyboard", state)
+            g.key("z", "command down")
+            check(g.js(STATE)["letters"] == "0R 120L 240R 480L", "undo takes the note back", g.js(STATE))
+            g.key("4")
+            check(g.js(STATE)["letters"] == "0R 120L 240R 480L 720L", "and entry goes on there", g.js(STATE))
     return len(failed)
 
 

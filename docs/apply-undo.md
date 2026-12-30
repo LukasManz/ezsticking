@@ -5,7 +5,7 @@ nav_order: 10
 
 # Preview, Apply and Undo
 
-Nothing changes in the score until you click **Apply**. The window first shows how much will change, and **Undo** takes back the last Apply. This covers the **Style**, **Stems**, **Accents** and **Natural** pages. [Turbo](turbo.md) writes each letter at once and has no Apply button.
+Nothing changes in the score until you click **Apply**. The window first shows how much will change, and **Undo** takes back the last Apply. This covers the **Style**, **Stems**, **Accents** and **Natural** pages. [Turbo](turbo.md) writes notes and letters immediately and has no Apply button.
 
 ## Preview
 
@@ -35,6 +35,8 @@ If you see "Score or selection changed. Review the updated counts before applyin
 
 **Unchanged** means that nothing is needed. **Skipped** means that EzSticking would not or could not make the change. The reason is listed below the counts before you click **Apply**, for example "4 × Already has another sticking". Afterwards you see only the totals.
 
+See [Natural](natural.md#skipped-and-unchanged) for how **Replace existing stickings** affects these counts.
+
 Two reasons on the Style page are counted but not listed:
 
 - The sticking is not a single R or L, for example "RL" or "(R)", or it has formatting that Style cannot keep.
@@ -50,7 +52,7 @@ You can also use MuseScore's own Undo. Click the score first, then press **⌘Z*
 
 The **Undo** button only knows what you applied since you opened the window. It is grey before the first Apply and after you have undone them all. If you changed the score after the last Apply, use MuseScore's Undo instead.
 
-In Turbo, each letter that changes something is its own step. See [Turbo](turbo.md) for the keys.
+In Turbo, entering a note takes one undo step. Adding, changing or deleting a letter also takes one step. See [Turbo](turbo.md) for the keys.
 
 {: .note }
 In rare cases, undoing a change from the Stems page can lose a stem direction that you had set by hand. Check such stems after an Undo.
@@ -65,4 +67,4 @@ You can save and still undo afterwards. If you undo after saving, save again. Mu
 
 ## Cancel and Close
 
-Both only close the window. (The Turbo page has neither: use the window's own close button.) The button says **Cancel** at first and **Close** after an Apply or when there is a problem with the score. If you undo every Apply, it says **Cancel** again. Everything you applied and every letter you typed in Turbo stays in the score.
+Both only close the window. (The Turbo page has neither: use the window's own close button.) The button says **Cancel** at first and **Close** after an Apply or when there is a problem with the score. If you undo every Apply, it says **Cancel** again. Everything you applied and every Turbo edit stays in the score.

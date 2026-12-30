@@ -34,8 +34,8 @@ MuseScore {
     property bool atEnd: false
     property var turboScore: null
     property string turboPlace: ""
-    readonly property string selectNote: autoStart.checked ? "Select one note in the score to start typing."
-        : "Select one note in the score, then click Start."
+    readonly property string selectNote: autoStart.checked ? "Select one note or rest in the score to start typing."
+        : "Select one note or rest in the score, then click Start."
     // The place that auto-start saw last, so that only a new selection starts it.
     property string seenPlace: ""
     property var inputBar: null
@@ -55,6 +55,8 @@ MuseScore {
     onAnchorChanged: notice = ""
     readonly property int direction: autoStems.checked ? Direction.AUTO : down.checked ? Direction.DOWN : Direction.UP
     onDirectionChanged: notice = ""
+    readonly property bool leftHanded: leftLead.checked
+    onLeftHandedChanged: notice = ""
     property int mode: 0
     property var sourceScore: null
     property var scope: null
@@ -94,7 +96,7 @@ MuseScore {
     function makePlan(current) {
         if (stems) return Styles.planStems(current, direction, scope ? inside : null)
         if (accents) return Styles.planAccents(current, anchor)
-        if (natural) return Styles.planNatural(current, replaceBox.checked)
+        if (natural) return Styles.planNatural(current, replaceBox.checked, leftHanded)
         return Styles.plan(current, mode, resizeText ? base : null, extra)
     }
 
@@ -373,13 +375,14 @@ MuseScore {
         if (!place) return ""
         // Another note of the same chord or its grace notes is a new selection too.
         var note = curScore.selection.elements[0]
+        if (note.type === Element.REST) return [curScore.scoreName, Scan.exactTick(place.segment), place.track, "rest"].join()
         var chord = note.parent
         function indexIn(list, item) { return Array.from(list).findIndex(function(other) { return other.is(item) }) }
         var grace = chord.parent.type === Element.CHORD ? indexIn(chord.parent.graceNotes, chord) : -1
         return [curScore.scoreName, Scan.exactTick(place.segment), place.track, grace, indexIn(chord.notes, note)].join()
     }
 
-    // Start typing when a different note is selected in the score.
+    // Start typing when a different note or rest is selected in the score.
     function followSelection() {
         // Taking the keyboard during a drag would cancel it.
         if (isMouseDown()) return
@@ -465,9 +468,33 @@ MuseScore {
         cmd("action://notation/" + action)
         var after = last && Turbo.stickingAt(last)
         // Redoing the letter on the last note protects it again.
-        atEnd = action === "redo" && !!after && (atEnd || after.text !== text)
+        var place = Turbo.position(curScore)
+        atEnd = action === "redo" && !!after && (atEnd || after.text !== text) && !!place && place.segment.is(last.segment)
         // Undo selects the note again, unless the edit was not a turbo one.
-        if (Turbo.position(curScore)) showTurbo(curScore.selection.elements[0])
+        if (place) showTurbo(curScore.selection.elements[0])
+    }
+
+    // Enter a note, 1/length long, at the selected note or rest.
+    function enterNote(length) {
+        try {
+            var place = curScore && curScore.is(turboScore) && Turbo.position(curScore)
+            if (!place) {
+                stopTurbo(selectNote)
+                return
+            }
+            // Do not overwrite the last note.
+            if (atEnd && Turbo.stickingAt(place)) return
+            var bar = { track: place.track, measure: place.segment.parent }
+            var tick = Scan.exactTick(place.segment)
+            showTurbo(Turbo.enter(curScore, root, place, length, function() {
+                var rows = Natural.scan(curScore, null, bar)
+                if (leftHanded) rows.forEach(function(row) { row.hand = row.hand === "R" ? "L" : "R" })
+                return rows
+            }))
+            atEnd = Scan.exactTick(Turbo.position(curScore).segment) === tick
+        } catch (error) {
+            stopTurbo(error.message)
+        }
     }
 
     function typeKey(event) {
@@ -475,8 +502,10 @@ MuseScore {
         if (!event.accepted) return
         var letter = /^[RLrl]$/.test(event.text) ? event.text : ""
         var erase = event.key === Qt.Key_Backspace
+        // The same keys as in MuseScore.
+        var length = { "5": 4, "4": 8, "3": 16, "2": 32 }[event.text]
         // A held key must not run through the score.
-        if (event.isAutoRepeat && (letter || erase)) return
+        if (event.isAutoRepeat && (letter || erase || length)) return
         try {
             // The menu bar can switch scores without taking the focus.
             if (!curScore || !curScore.is(turboScore)) {
@@ -498,11 +527,15 @@ MuseScore {
                 stopTurbo(selectNote)
                 return
             }
+            if (length) {
+                enterNote(length)
+                return
+            }
             var next = Turbo.step(place, true)
             // Undo can clear the last sticking again.
             var ended = atEnd && !next && !!Turbo.stickingAt(place)
             if (letter) {
-                if (ended) return
+                if (ended || place.segment.elementAt(place.track).type === Element.REST) return
                 showTurbo(Turbo.edit(curScore, root, place, letter, next || place))
                 atEnd = !next
             } else if (event.key === Qt.Key_Left || erase) {
@@ -707,17 +740,17 @@ MuseScore {
                         visible: root.natural
                         enabled: !root.issue
                         Layout.fillWidth: true
-                        Hint { text: "Writes R or L on every note from its place in the beat. Rests and missing notes never shift the hands. Tied notes and grace notes get no sticking." }
+                        Hint { text: "Writes R or L on every note from its place in the beat. Rests and missing notes never shift the hands. Triplets in a row keep alternating, in 6/8 and 12/8 too. Tied notes and grace notes get no sticking." }
                         GridLayout {
                             columns: 4
                             columnSpacing: 12
                             rowSpacing: 2
                             Repeater {
-                                model: ["1 e & a", "R L R L", "1 trip let", "R L R", "1 e a", "R L L", "1 &", "R R"]
+                                model: ["1 e & a", "R L R L", "2 triplets", "RLR LRL", "1 e a", "R L L", "1 &", "R R"]
                                 delegate: Label {
                                     required property int index
                                     required property string modelData
-                                    text: modelData
+                                    text: root.leftHanded && index % 2 ? modelData.replace(/[RL]/g, function(hand) { return hand === "R" ? "L" : "R" }) : modelData
                                     font.bold: index % 2 === 1
                                 }
                             }
@@ -725,7 +758,7 @@ MuseScore {
                         CheckBox {
                             id: replaceBox
                             padding: 0
-                            text: "Replace existing stickings"
+                            text: "Replace existing stickings (all capitals)"
                             onCheckedChanged: root.notice = ""
                         }
                     }
@@ -775,6 +808,30 @@ MuseScore {
                         }
                         RowLayout {
                             Layout.fillWidth: true
+                            spacing: 4
+                            Repeater {
+                                id: lengths
+                                model: [4, 8, 16, 32]
+                                delegate: Button {
+                                    required property int index
+                                    required property int modelData
+                                    // A click must not take the keyboard from the pad.
+                                    focusPolicy: Qt.TabFocus
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 28
+                                    padding: 0
+                                    text: (5 - index) + " = 1/" + modelData
+                                    Accessible.name: "Enter a 1/" + modelData + " note"
+                                    onClicked: {
+                                        pad.forceActiveFocus()
+                                        // Starting can be refused.
+                                        if (pad.activeFocus) root.enterNote(modelData)
+                                    }
+                                }
+                            }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
                             CheckBox {
                                 id: autoStart
                                 // A click must not take the keyboard from the pad.
@@ -793,6 +850,13 @@ MuseScore {
                                 onClicked: pad.forceActiveFocus()
                             }
                         }
+                    }
+                    RowLayout {
+                        visible: root.turbo || root.natural
+                        spacing: 12
+                        Label { text: "Lead" }
+                        RadioButton { text: "Right"; Accessible.name: "Right-hand lead"; focusPolicy: Qt.TabFocus; padding: 0; checked: true }
+                        RadioButton { id: leftLead; text: "Left"; Accessible.name: "Left-hand lead"; focusPolicy: Qt.TabFocus; padding: 0 }
                     }
                     ColumnLayout {
                         visible: root.tab === 0

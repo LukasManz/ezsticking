@@ -11,15 +11,15 @@ function bar(sig, start) {
     var note = 1920 / sig.denominator
     var compound = sig.denominator >= 8 && sig.numerator % 3 === 0
     var beat = Math.max(note, 480)
-    return { start: start, window: compound ? 3 * note : beat / 2, slot: compound ? note : beat / 4,
-             parent: null, onsets: [] }
+    return { start: start, window: compound ? 3 * note : beat / 2, slot: compound ? note : beat / 4, compound: compound,
+             parent: null, onsets: [], first: 0 }
 }
 
 function group(start, length, notes, parent) {
     // Two or four notes count like a simple beat, "1 e & a".
     var simple = (notes & (notes - 1)) === 0
     return { start: start, window: simple ? length / 2 : length, slot: length / (simple ? Math.max(notes, 4) : notes),
-             parent: parent, onsets: [] }
+             last: start + length - length / notes, end: start + length, simple: simple, parent: parent, onsets: [] }
 }
 
 // MuseScore rounds its ticks. Fractions stay exact.
@@ -41,9 +41,24 @@ function handAt(context, at) {
             && Math.abs(offset - Math.round(offset / slot) * slot) > SLACK
     }
     while (slot > SMALLEST && context.onsets.some(between)) slot /= 2
-    var first = context.parent ? handAt(context.parent, context.start) : 0
+    if (context.first === undefined)
+        // A split bar can cut a beat in two. Both parts have the same lead.
+        context.first = context.cut ? context.cut.first : context.previous && runs(context.previous) && runs(context) ? 1 - lastHand(context.previous, context.previous.last) : handAt(context.parent, context.start)
     // Notes finer than the smallest slot share its hand.
-    return (first + Math.floor((at - from + Math.min(SLACK, slot / 2)) / slot)) % 2
+    return (context.first + Math.floor((at - from + Math.min(SLACK, slot / 2)) / slot)) % 2
+}
+
+// Whether a tuplet or compound beat keeps alternating with its neighbors. A
+// beat with one note on it is like a quarter in 4/4.
+function runs(context) {
+    return !context.simple && (!context.beat || !!context.child || context.onsets.some(function(at) { return at - context.start > SLACK }))
+}
+
+// The hand of the last note in a tuplet, or of its last place if that is a rest.
+function lastHand(context, place) {
+    var at = context.onsets.reduce(function(a, b) { return Math.max(a, b) }, place)
+    var inner = context.child
+    return inner && inner.start > at - SLACK ? lastHand(inner, inner.start) : handAt(context, at)
 }
 
 // Tied noteheads are not struck again. One new notehead is enough.
@@ -85,9 +100,43 @@ function stickingTexts(segment) {
     return texts
 }
 
+// A bar in the staff's own time.
+function meter(staff, measure) {
+    var signature = staff.timeSig(measure.tick)
+    var stretch = staff.timeStretch(measure.tick)
+    stretch = stretch ? stretch.numerator / stretch.denominator : 1
+    return { sig: signature ? signature.timesig : measure.timesigNominal, stretch: stretch, length: ticks(measure.ticks) * stretch }
+}
+
+// The latest bar whose hands do not depend on the bars before it: a full one,
+// with nothing right before it that a run could come from.
+function countFrom(staff, only) {
+    var measure = only.measure
+    for (; measure.prevMeasure; measure = measure.prevMeasure) {
+        var own = meter(staff, measure)
+        if (own.length < ticks(own.sig) - SLACK) continue
+        if (!canRunOn(staff, measure.prevMeasure, only.track)) break
+    }
+    return measure
+}
+
+// Whether a run can go on after a bar. In a compound meter only a last note or
+// rest that fills a beat surely ends it.
+function canRunOn(staff, measure, track) {
+    for (var segment = measure.lastSegment; segment; segment = segment.prevInMeasure) {
+        var element = segment.elementAt(track)
+        if (!element || (element.type !== Element.CHORD && element.type !== Element.REST)) continue
+        if (element.tuplet) return true
+        var root = bar(meter(staff, measure).sig, 0)
+        return root.compound && ticks(element.actualDuration) < root.window - SLACK
+    }
+    return false
+}
+
 // One row per struck main chord, in score order. Links holds one group number
-// per staff.
-function scan(score, links) {
+// per staff. Only limits it to the { track, measure } of note entry: one track,
+// from the bar that its count depends on to the last bar that depends on it.
+function scan(score, links, only) {
     if (typeof Element.STICKING !== "number" || typeof Element.TUPLET !== "number")
         throw new Error("This MuseScore version does not expose what natural sticking needs.")
     var staves = score.staves
@@ -99,25 +148,25 @@ function scan(score, links) {
     }
     var rows = []
     var before = []
-    for (var measure = score.firstMeasure; measure; measure = measure.nextMeasure) {
+    var reached = false
+    // The latest tuplet per track, since a run can cross a bar line.
+    var latest = {}
+    var firstTrack = only ? only.track : 0
+    var endTrack = only ? only.track + 1 : score.ntracks
+    for (var measure = only ? countFrom(staves[Math.floor(firstTrack / 4)], only) : score.firstMeasure; measure; measure = measure.nextMeasure) {
         var start = segmentTick(measure.firstSegment)
-        var tick = measure.tick
         var bars = []
         var tracks = {}
-        for (s = 0; s < staves.length; ++s) {
-            var signature = staves[s].timeSig(tick)
-            var sig = signature ? signature.timesig : measure.timesigNominal
-            var stretch = staves[s].timeStretch(tick)
-            stretch = stretch ? stretch.numerator / stretch.denominator : 1
-            var length = ticks(measure.ticks) * stretch
-            var moved = shift(length, sig, before[s])
-            before[s] = { length: length, sig: sig, shift: moved }
-            bars.push({ sig: sig, stretch: stretch, start: -moved })
+        for (s = Math.floor(firstTrack / 4); s < endTrack / 4; ++s) {
+            var own = meter(staves[s], measure)
+            own.shift = shift(own.length, own.sig, before[s])
+            before[s] = own
+            bars[s] = { sig: own.sig, stretch: own.stretch, start: -own.shift }
         }
         for (var segment = measure.firstSegment; segment; segment = segment.nextInMeasure) {
             var texts = null
             var copies = {}
-            for (var track = 0; track < score.ntracks; ++track) {
+            for (var track = firstTrack; track < endTrack; ++track) {
                 var chord = segment.elementAt(track)
                 if (!chord || chord.type !== Element.CHORD || !isStruck(chord)) continue
                 if (!texts) texts = stickingTexts(segment)
@@ -134,33 +183,65 @@ function scan(score, links) {
                     if (group[0].uneven) group.forEach(function(other) { other.uneven = true })
                 }
                 if (!tracks[track]) tracks[track] = { bar: bars[staff], root: bar(bars[staff].sig, bars[staff].start), tuplets: [], notes: [] }
-                addNote(tracks[track], row, start)
+                addNote(tracks[track], row, start, latest)
             }
         }
         for (var key in tracks)
             tracks[key].notes.forEach(function(note) { note.row.hand = handAt(note.context, note.at) ? "L" : "R" })
+        // A note can reach into the next bar, and a run of tuplets can go on for longer.
+        if (reached && !canRunOn(staves[Math.floor(only.track / 4)], measure, only.track)) break
+        if (only && measure.is(only.measure)) reached = true
     }
     return rows
 }
 
 // Every onset must be known before the first hand, since a later note can
 // halve the slots of its window.
-function addNote(voice, row, start) {
+function addNote(voice, row, start, latest) {
     function local(tick) { return (tick - start) * voice.bar.stretch }
-    function contextOf(element) {
+    // Each beat of a compound bar counts like a triplet.
+    function beatAt(at) {
+        var start = voice.root.start + Math.floor((at - voice.root.start + SLACK) / voice.root.window) * voice.root.window
+        var latestBeat = voice.beat
+        if (latestBeat && Math.abs(latestBeat.start - start) <= SLACK) return latestBeat
+        voice.root.onsets.push(start)
+        voice.beat = group(start, voice.root.window, 3, voice.root)
+        voice.beat.beat = true
+        return follow(voice.beat)
+    }
+    // A tuplet right after another one goes on alternating.
+    function follow(context) {
+        var parent = context.parent
+        context.from = start + context.start / voice.bar.stretch
+        context.to = start + context.end / voice.bar.stretch
+        var previous = parent === voice.root ? latest[row.track] : parent.child
+        if (previous && Math.abs(previous.to - context.from) <= SLACK) context.previous = previous
+        if (previous && previous.beat && context.beat && Math.abs(previous.from - context.from) <= SLACK) context.cut = previous
+        if (parent === voice.root) latest[row.track] = context
+        parent.child = context
+        return context
+    }
+    function contextOf(element, at, length) {
         var tuplet = element.tuplet
-        if (!tuplet) return voice.root
+        if (!tuplet) {
+            if (!voice.root.compound) return voice.root
+            var offset = (at - voice.root.start) % voice.root.window
+            var onBeat = Math.min(offset, voice.root.window - offset) <= SLACK
+            return onBeat && length >= voice.root.window - SLACK ? voice.root : beatAt(at)
+        }
         for (var i = voice.tuplets.length - 1; i >= 0; --i)
             if (tuplet.is(voice.tuplets[i].tuplet)) return voice.tuplets[i].context
-        var parent = contextOf(tuplet)
-        var at = local(tupletTick(tuplet))
-        parent.onsets.push(at)
-        var context = group(at, ticks(tuplet.globalDuration), tuplet.actualNotes, parent)
+        var first = local(tupletTick(tuplet))
+        var own = ticks(tuplet.globalDuration)
+        var parent = contextOf(tuplet, first, own)
+        parent.onsets.push(first)
+        var context = follow(group(first, own, tuplet.actualNotes, parent))
         voice.tuplets.push({ tuplet: tuplet, context: context })
         return context
     }
-    var context = contextOf(row.element)
     var at = local(row.tick)
+    // Only a tuplet can take the place of a beat.
+    var context = contextOf(row.element, at, 0)
     context.onsets.push(at)
     voice.notes.push({ row: row, context: context, at: at })
 }

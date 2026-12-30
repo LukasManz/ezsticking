@@ -20,9 +20,10 @@ EzSticking was tested only with MuseScore Studio 4.7.8 on macOS. These are untes
 
 - **Only R, L, r and l.** EzSticking cannot write `RL`, `(R)`, foot letters or a letter for both hands. Add those with **Add → Text → Sticking**.
 - **No letters on grace notes** (the small notes of a flam or drag), and no separate letters for the notes of one chord. A chord gets one letter in each voice. A voice is one of up to four independent lines on a staff.
-- **No left-hand lead and no rudiment patterns.** Natural follows [fixed counting rules](natural.md#counting-rules). Type other hands in [Turbo](turbo.md).
+- **No preset rudiments.** Natural follows [fixed counting rules](natural.md#counting-rules). Type other hands in [Turbo](turbo.md).
 - **Extremely fast notes in tuplets** (256ths and shorter inside a tuplet, for example a quintuplet) can get the wrong hand from Natural. Check them by eye.
-- **Not during note input.** Finish entering notes first. Turbo tries not to start by itself during note input, but it can miss it. If it gets in the way, press Esc and turn off **Start when I select a note**.
+- **[Turbo note entry](turbo.md#enter-notes)** covers quarters through 32nds. Use MuseScore for rests, dots and tuplets.
+- **MuseScore note input.** Turbo tries not to start by itself during note input, but it can miss it. If it gets in the way, press Esc and turn off **Start when I select a note**.
 - **Only real sticking text.** R and L written as lyrics, fingerings or staff text are ignored and cannot be converted.
 
 ## Selecting

@@ -244,6 +244,45 @@ CASES = {
         type("L")
         check(atEnd && letters() === "rR", "empty redo " + letters())
         """),
+    # A note, its sticking and everything it overwrites are one undo step.
+    "entryundo": (
+        sticking("R") + chord(kind="16th") + sticking("L") + chord(kind="16th") + chord(kind="eighth")
+        + "<Rest><durationType>quarter</durationType></Rest>" + REST, """
+        function type(letter) { typeKey({ key: 0, text: letter, modifiers: 0, isAutoRepeat: false, matches: function() { return false } }) }
+        function shape() {
+            var result = ""
+            for (var s = curScore.firstSegment(); s; s = s.next) {
+                var e = s.elementAt(0)
+                if (!e || e.type !== Element.CHORD && e.type !== Element.REST) continue
+                var sticking = Turbo.stickingAt({ segment: s, track: 0 })
+                result += (e.type === Element.REST ? "-" : sticking ? sticking.text : ".") + e.actualDuration.ticks / 60 + " "
+            }
+            return result
+        }
+        var start = shape()
+        curScore.startCmd("Click a note")
+        curScore.selection.select(chords()[0].notes[0])
+        curScore.endCmd()
+        tabs.currentIndex = 3
+        startTurbo()
+        startButton.forceActiveFocus()
+        lengths.itemAt(0).clicked()
+        check(typing, "a length button starts typing")
+        check(!notice && shape() === "R8 -8 -16 ", "quarter " + shape())
+        type("3")
+        type("2")
+        check(shape() === "R8 R2 L1 -1 -4 -16 ", "more " + shape())
+        undoTurbo("undo")
+        check(shape() === "R8 R2 -2 -4 -16 " || shape() === "R8 R2 -6 -16 ", "undo one " + shape())
+        // Typing goes on where the undone note was.
+        type("2")
+        type("2")
+        check(!notice && shape() === "R8 R2 R1 L1 -4 -16 ", "goes on after undo " + notice + shape())
+        for (var i = 0; i < 4; ++i) undoTurbo("undo")
+        check(shape() === start, "undo all " + shape())
+        undoTurbo("redo")
+        check(shape() === "R8 -8 -16 " && !atEnd, "redo " + shape())
+        """),
     # The same counts can stand for other stems once the beams change.
     "beamswap": (
         chord() + chord(MID) + chord("<BeamMode>begin</BeamMode>") + chord(MID) + REST, """
