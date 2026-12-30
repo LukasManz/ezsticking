@@ -39,6 +39,7 @@ MuseScore {
     // The place that auto-start saw last, so that only a new selection starts it.
     property string seenPlace: ""
     property var inputBar: null
+    property var undoHistory: null
     // Lives in MuseScore's score view, so remove it with this window.
     property var mouse: null
     Component.onDestruction: if (mouse && mouse.destroy) mouse.destroy()
@@ -63,7 +64,7 @@ MuseScore {
     readonly property bool needsRange: !entireScore.checked && !scope
     property var rows: []
     property string snapshot: ""
-    // One { score, tab, before, after } per Apply. Reassign it, since push
+    // One { score, tab, before, after, command } per Apply. Reassign it, since push
     // does not notify bindings.
     property var applied: []
     property string issue: ""
@@ -300,7 +301,7 @@ MuseScore {
                 var after = readScore()
                 verified = Batch.verify(snapshot, current, plan.changes, after, Scan.linkGroups(curScore))
                 refresh(after)
-                applied = applied.concat([{ score: curScore, tab: tab, before: before, after: snapshot }])
+                applied = applied.concat([{ score: curScore, tab: tab, before: before, after: snapshot, command: lastCommand() }])
             } catch (error) {
                 applied = []
                 rows = []
@@ -320,6 +321,21 @@ MuseScore {
         }
     }
 
+    // MuseScore's last command, as its place in the undo history and its name.
+    // Null if this MuseScore does not tell. The same model fills its History panel.
+    function lastCommand() {
+        if (!undoHistory) {
+            try {
+                undoHistory = Qt.createQmlObject("import MuseScore.NotationScene; UndoHistoryModel {}", root)
+            } catch (error) {
+                undoHistory = { rowCount: function() { return 0 } }
+            }
+        }
+        if (!undoHistory.rowCount()) return null
+        var at = undoHistory.currentIndex
+        return at + " " + undoHistory.data(undoHistory.index(at, 0), 0)
+    }
+
     function undoApply() {
         var entry = applied[applied.length - 1]
         showingResult = false
@@ -329,7 +345,8 @@ MuseScore {
         }
         tabs.currentIndex = entry.tab
         try {
-            if (Batch.snapshot(readScore()) === entry.after) {
+            // The rows alone can look the same after other edits, or with nothing left to undo.
+            if (lastCommand() === entry.command && Batch.snapshot(readScore()) === entry.after) {
                 cmd("action://notation/undo")
                 var current = readScore()
                 if (Batch.snapshot(current) === entry.before) {

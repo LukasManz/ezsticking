@@ -148,6 +148,33 @@ CASES = {
         applyButton.clicked()
         check(showingResult && !graces[0].up && !graces[1].up, "down")
         """),
+    # The dialog's Undo only undoes its own last command, whatever the letters say.
+    "undoempty": (sticking("r") + chord(kind="quarter") * 2 + REST, """
+        curScore.startCmd("Stem")
+        chords()[0].stemDirection = Direction.DOWN
+        curScore.endCmd()
+        entireScore.checked = true
+        applyButton.clicked()
+        modeChoices.itemAt(1).clicked()
+        applyButton.clicked()
+        check(showingResult && Scan.scan(curScore)[0].element.text === "r", "applied twice")
+        for (var i = 0; i < 3; ++i) undo()
+        undoButton.clicked()
+        check(notice.indexOf("Use Undo in MuseScore") > 0 && directions() === "00", "redid a stem " + directions())
+        for (i = 0; i < 3; ++i) redo()
+        check(Scan.scan(curScore)[0].element.text === "r" && directions() === "20", "redo is complete")
+        """),
+    "undoother": (sticking("r") + chord(kind="quarter") * 2 + REST, """
+        entireScore.checked = true
+        applyButton.clicked()
+        undo()
+        curScore.startCmd("Same letter and a stem")
+        Scan.scan(curScore)[0].element.text = "R"
+        chords()[0].stemDirection = Direction.DOWN
+        curScore.endCmd()
+        undoButton.clicked()
+        check(notice.indexOf("Use Undo in MuseScore") > 0 && directions() === "20", "undid a stem " + directions())
+        """),
     # MuseScore copies chord directions to a linked staff, but not the beam's.
     "linkedbeam": (
         chord() + chord(MID) + chord(MID) + chord(MID) + REST, """
