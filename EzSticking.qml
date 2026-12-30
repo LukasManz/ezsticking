@@ -588,6 +588,9 @@ MuseScore {
         anchors.fill: parent
         focus: true
         KeyNavigation.tab: docsButton
+        // MuseScore's theme leaves these two to the system. Unselected tabs and Start use them.
+        palette.dark: root.palette.windowText
+        palette.brightText: root.palette.window
         onActiveFocusChanged: if (activeFocus && root.sourceScore) returnTimer.restart()
         // Covers this tab before Start and while paused.
         Keys.onShortcutOverride: function(event) { root.claimKey(event) }
