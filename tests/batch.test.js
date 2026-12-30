@@ -335,6 +335,21 @@ test("verify accepts copies of an edit on linked staves only", () => {
     assert.equal(verify(snapshot(elsewhere), elsewhere, edit, voice, [0, 0]), false) // another voice
 })
 
+test("verify refuses a change to another sticking on the same note", () => {
+    const before = [sticking("a", "r", 10), sticking("b", "RL", 10)]
+    const after = [sticking("a", "R", 10), sticking("b", "R", 10)]
+    const changes = [{ element: before[0].element, text: "R", size: null }]
+    assert.equal(verify(snapshot(before), before, changes, after, [0]), false)
+})
+
+test("verify only accepts a plain natural sticking", () => {
+    const row = text => ({ element: {}, track: 0, tick: 0, hand: "R", texts: [text], percussion: true, uneven: false })
+    const before = [row('<font size="14"/>l')]
+    const check = text => verify(snapshot(before), before, [{ element: before[0].element, hand: "R" }], [row(text)], [0])
+    assert.equal(check('<font size="14"/>R'), true)
+    assert.equal(check("<b>R</b>"), false)
+})
+
 test("a neighbour that MuseScore beams differently is no mismatch, a turned stem is", () => {
     const before = [stem("a", 1, null), stem("b", 0, 0)]
     const changes = [{ element: before[0].element, direction: 2 }]

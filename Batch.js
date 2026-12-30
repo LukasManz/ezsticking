@@ -132,7 +132,8 @@ function verify(before, rows, changes, after, links) {
             return row.direction === change.direction &&
                 (copy || row.beamDirection === null || row.beamDirection === change.direction)
         if (change.hand !== undefined)
-            return row.texts.length === 1 && row.texts[0].replace(/<[^>]*>/g, "") === change.hand
+            // A replaced sticking only keeps its size.
+            return row.texts.length === 1 && row.texts[0].replace(/^<font size="[^"]*"\s*\/>/, "") === change.hand
         if (change.anchor !== undefined)
             return row.anchor === change.anchor && row.glyph === Direction.AUTO
         return stickingMatches(row.element, change) &&
@@ -154,7 +155,7 @@ function verify(before, rows, changes, after, links) {
         if (now[i][0] !== old[i][0] || now[i][1] !== old[i][1]) return false
         if (next >= changes.length || changes[next].element !== rows[i].element) continue
         planned[i] = changes[next++]
-        if (links) copied[place(i)] = (copied[place(i)] || []).concat([planned[i]])
+        if (links) copied[place(i)] = (copied[place(i)] || []).concat([{ change: planned[i], track: now[i][1] }])
     }
     if (next !== changes.length) return false
     for (i = 0; i < now.length; ++i) {
@@ -165,7 +166,9 @@ function verify(before, rows, changes, after, links) {
             // a linked beam can also start to agree with its chords.
             if (after[i].direction !== undefined && now[i][2] === old[i][2]
                     && (now[i][3] === Direction.AUTO || isLinked(i))) continue
-            if (!links || !(copied[place(i)] || []).some(function(change) { return matches(i, change, true) })) return false
+            if (!links || !(copied[place(i)] || []).some(function(copy) {
+                return copy.track !== now[i][1] && matches(i, copy.change, true)
+            })) return false
         }
     }
     return true
@@ -273,7 +276,9 @@ function checkDrumMaps(score) {
     throw error
 }
 
-// The plugin API lists every notehead group except the custom one.
+// The plugin API does not name the custom group. It leaves out some others too,
+// like the Swiss rudiments, so those also count as custom here. That can block
+// an edit that is safe, but never lets an unsafe one through.
 function isCustomHead(group) {
     need(typeof NoteHeadGroup !== "undefined" && typeof NoteHeadGroup.HEAD_NORMAL === "number", "notehead groups")
     for (var name in NoteHeadGroup)
