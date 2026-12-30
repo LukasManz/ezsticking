@@ -167,7 +167,8 @@ test("a run of triplets crosses the bar line", () => {
         let measure = score.firstMeasure
         for (let m = measure; m; m = m.nextMeasure) m.is = other => other === m
         while (--count) measure = measure.nextMeasure
-        return scan(score, null, { track: 0, measure }).map(row => row.hand).join("")
+        const end = measure.firstSegment.tick + measure.ticks.ticks
+        return scan(score, null, { track: 0, measure, end }).map(row => row.hand).join("")
     }
     assert.equal(upTo([bar, bar, bar], 1), "RLRLRLRLR" + "LRLRLRLRL" + "RLRLRLRLR")
     // It starts at the last bar that does not depend on the ones before it.
@@ -179,6 +180,19 @@ test("a run of triplets crosses the bar line", () => {
     const nine = { sig: [9, 8], notes: x(8, 9) }
     const stop = { sig: [9, 8], notes: [...x(8, 3), [[3, 8], "x"], [[3, 8], "x"]] }
     assert.equal(upTo([nine, stop, nine, nine, nine, stop, nine], 4), "RLRLRLRLR" + "LRLRLRLRL" + "RLRLRLRLR" + "LRLRR")
+})
+test("note entry reads up to the end of a long note over short bars", () => {
+    const score = makeScore(Array.from({ length: 6 }, () => ({ sig: [1, 16], notes: x(16) })))
+    for (let m = score.firstMeasure; m; m = m.nextMeasure) m.is = other => other === m
+    assert.equal(scan(score, null, { track: 0, measure: score.firstMeasure, end: 480 }).length, 5)
+})
+test("a local time signature does not cut a run short", () => {
+    // Local 3/8 over 9/8: each eighth lasts three times as long in the score.
+    const bar = { sig: [9, 8], notes: x([3, 8], 3) }
+    const score = makeScore([bar, bar], { local: { sig: [3, 8], stretch: [1, 3] } })
+    const measure = score.firstMeasure.nextMeasure
+    for (let m = score.firstMeasure; m; m = m.nextMeasure) m.is = other => other === m
+    assert.equal(scan(score, null, { track: 0, measure, end: 2880 }).map(row => row.hand).join(""), "RLRLRL")
 })
 test("a left-hand lead swaps the hands", () => {
     const rows = scan(makeScore([{ sig: [1, 4], notes: beat("xxxx") }], { stickings: { 0: ["l"], 1: ["L"] } }))

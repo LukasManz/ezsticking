@@ -484,9 +484,12 @@ MuseScore {
             }
             // Do not overwrite the last note.
             if (atEnd && Turbo.stickingAt(place)) return
-            var bar = { track: place.track, measure: place.segment.parent }
             var tick = Scan.exactTick(place.segment)
-            showTurbo(Turbo.enter(curScore, root, place, length, function() {
+            var measure = place.segment.parent
+            // Notes last longer or shorter in a local time signature.
+            var end = tick + 1920 / length / Natural.meter(curScore.staves[Math.floor(place.track / 4)], measure).stretch
+            var bar = { track: place.track, measure: measure, end: end }
+            showTurbo(Turbo.enter(curScore, root, place, length, end, function() {
                 var rows = Natural.scan(curScore, null, bar)
                 if (leftHanded) rows.forEach(function(row) { row.hand = row.hand === "R" ? "L" : "R" })
                 return rows
@@ -533,7 +536,7 @@ MuseScore {
             }
             var next = Turbo.step(place, true)
             // Undo can clear the last sticking again.
-            var ended = atEnd && !next && !!Turbo.stickingAt(place)
+            var ended = atEnd && Turbo.isLast(place) && !!Turbo.stickingAt(place)
             if (letter) {
                 if (ended || place.segment.elementAt(place.track).type === Element.REST) return
                 showTurbo(Turbo.edit(curScore, root, place, letter, next || place))

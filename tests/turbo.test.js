@@ -4,9 +4,9 @@ const assert = require("node:assert/strict")
 const fs = require("node:fs")
 const path = require("node:path")
 const vm = require("node:vm")
-const { position, step, stickingAt, edit, move } = vm.runInNewContext(
+const { position, step, stickingAt, edit, move, isLast } = vm.runInNewContext(
     fs.readFileSync(path.join(__dirname, "..", "Turbo.js"), "utf8") +
-    "\n({ position, step, stickingAt, edit, move })",
+    "\n({ position, step, stickingAt, edit, move, isLast })",
     { Element: { NOTE: 5, CHORD: 7, STICKING: 8 } }
 )
 const NOTE = 5
@@ -155,6 +155,18 @@ test("step walks across many segments and returns null past either end", () => {
         assert.equal(place.track, 0)
     }
     assert.equal(step(place, false), null)
+})
+test("only tied notes after a note leave it the last one", () => {
+    const list = link([0, 480, 960].map(tick => {
+        const s = segment(tick)
+        const c = chord(s, 0)
+        s.elementAt = track => track === 0 ? c : null
+        return s
+    }))
+    assert.equal(isLast(at(list[1])), false)
+    list[2].elementAt(0).notes[0].tieBack = {}
+    assert.equal(isLast(at(list[1])), true)
+    assert.equal(isLast(at(list[0])), false)
 })
 test("stickingAt returns the sticking on the segment's track", () => {
     const seg = segment(0)

@@ -127,15 +127,17 @@ function canRunOn(staff, measure, track) {
         var element = segment.elementAt(track)
         if (!element || (element.type !== Element.CHORD && element.type !== Element.REST)) continue
         if (element.tuplet) return true
-        var root = bar(meter(staff, measure).sig, 0)
-        return root.compound && ticks(element.actualDuration) < root.window - SLACK
+        var own = meter(staff, measure)
+        var root = bar(own.sig, 0)
+        return root.compound && ticks(element.actualDuration) * own.stretch < root.window - SLACK
     }
     return false
 }
 
 // One row per struck main chord, in score order. Links holds one group number
-// per staff. Only limits it to the { track, measure } of note entry: one track,
-// from the bar that its count depends on to the last bar that depends on it.
+// per staff. Only limits it to the { track, measure, end } of note entry: one track,
+// from the bar that its count depends on to the last bar that depends on it. End
+// is the exact tick where the note ends, which can be several bars later.
 function scan(score, links, only) {
     if (typeof Element.STICKING !== "number" || typeof Element.TUPLET !== "number")
         throw new Error("This MuseScore version does not expose what natural sticking needs.")
@@ -188,9 +190,9 @@ function scan(score, links, only) {
         }
         for (var key in tracks)
             tracks[key].notes.forEach(function(note) { note.row.hand = handAt(note.context, note.at) ? "L" : "R" })
-        // A note can reach into the next bar, and a run of tuplets can go on for longer.
+        // The note can start or stop a run that goes on in the next bars.
         if (reached && !canRunOn(staves[Math.floor(only.track / 4)], measure, only.track)) break
-        if (only && measure.is(only.measure)) reached = true
+        if (only && start + ticks(measure.ticks) >= only.end - SLACK) reached = true
     }
     return rows
 }
