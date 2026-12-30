@@ -12,7 +12,7 @@ MuseScore {
     id: root
     title: "EzSticking"
     description: "Type, generate and style percussion stickings, set stem direction or position accents."
-    version: "0.6.0"
+    version: "0.7.0"
     pluginType: "dialog"
     categoryCode: "composing-arranging-tools"
     requiresScore: true
@@ -39,6 +39,7 @@ MuseScore {
     // The place that auto-start saw last, so that only a new selection starts it.
     property string seenPlace: ""
     property var inputBar: null
+    property var undoHistory: null
     // Lives in MuseScore's score view, so remove it with this window.
     property var mouse: null
     Component.onDestruction: if (mouse && mouse.destroy) mouse.destroy()
@@ -63,7 +64,7 @@ MuseScore {
     readonly property bool needsRange: !entireScore.checked && !scope
     property var rows: []
     property string snapshot: ""
-    // One { score, tab, before, after } per Apply. Reassign it, since push
+    // One { score, tab, before, after, command } per Apply. Reassign it, since push
     // does not notify bindings.
     property var applied: []
     property string issue: ""
@@ -76,16 +77,14 @@ MuseScore {
     onNoticeChanged: if (!notice) showingResult = false
     onModeChanged: notice = ""
     onResizeTextChanged: notice = ""
-    onBaseChanged: notice = ""
-    onExtraChanged: notice = ""
     readonly property bool resizeText: mode === 3 || resizeBox.checked
     readonly property real base: Number(baseField.text)
     readonly property real extra: Number(extraField.text)
     readonly property string validation: {
         if (tab !== 0 || !resizeText) return ""
-        if (!validSize(baseField.text, 1)) return "Enter a base size from 1 to 100 pt, in tenths."
+        if (!validSize(baseField.text, 1)) return "Enter a base size from 1 to 100 pt, such as 9 or 9.5."
         if (mode === 3 && (!validSize(extraField.text, 0.1) || base + extra > 100))
-            return "Enter an increase from 0.1 pt, in tenths, up to 100 pt in total."
+            return "Enter an increase from 0.1 pt, such as 1 or 1.5, up to 100 pt in total."
         return ""
     }
     readonly property var preview: {
@@ -260,7 +259,8 @@ MuseScore {
         try {
             if (issue || mapWarning || isStale(readScore())) loadScore()
         } catch (error) {
-            issue = error.message
+            // Remember the score that failed, so that switching back clears the message.
+            loadScore()
         }
     }
 
@@ -300,7 +300,7 @@ MuseScore {
                 var after = readScore()
                 verified = Batch.verify(snapshot, current, plan.changes, after, Scan.linkGroups(curScore))
                 refresh(after)
-                applied = applied.concat([{ score: curScore, tab: tab, before: before, after: snapshot }])
+                applied = applied.concat([{ score: curScore, tab: tab, before: before, after: snapshot, command: lastCommand() }])
             } catch (error) {
                 applied = []
                 rows = []
@@ -320,6 +320,21 @@ MuseScore {
         }
     }
 
+    // MuseScore's last command, as its place in the undo history and its name.
+    // Null if this MuseScore does not tell. The same model fills its History panel.
+    function lastCommand() {
+        if (!undoHistory) {
+            try {
+                undoHistory = Qt.createQmlObject("import MuseScore.NotationScene; UndoHistoryModel {}", root)
+            } catch (error) {
+                undoHistory = { rowCount: function() { return 0 } }
+            }
+        }
+        if (!undoHistory.rowCount()) return null
+        var at = undoHistory.currentIndex
+        return at + " " + undoHistory.data(undoHistory.index(at, 0), 0)
+    }
+
     function undoApply() {
         var entry = applied[applied.length - 1]
         showingResult = false
@@ -329,7 +344,8 @@ MuseScore {
         }
         tabs.currentIndex = entry.tab
         try {
-            if (Batch.snapshot(readScore()) === entry.after) {
+            // The rows alone can look the same after other edits, or with nothing left to undo.
+            if (lastCommand() === entry.command && Batch.snapshot(readScore()) === entry.after) {
                 cmd("action://notation/undo")
                 var current = readScore()
                 if (Batch.snapshot(current) === entry.before) {
@@ -484,9 +500,12 @@ MuseScore {
             }
             // Do not overwrite the last note.
             if (atEnd && Turbo.stickingAt(place)) return
-            var bar = { track: place.track, measure: place.segment.parent }
             var tick = Scan.exactTick(place.segment)
-            showTurbo(Turbo.enter(curScore, root, place, length, function() {
+            var measure = place.segment.parent
+            // Notes last longer or shorter in a local time signature.
+            var end = tick + 1920 / length / Natural.meter(curScore.staves[Math.floor(place.track / 4)], measure).stretch
+            var bar = { track: place.track, measure: measure, end: end }
+            showTurbo(Turbo.enter(curScore, root, place, length, end, function() {
                 var rows = Natural.scan(curScore, null, bar)
                 if (leftHanded) rows.forEach(function(row) { row.hand = row.hand === "R" ? "L" : "R" })
                 return rows
@@ -533,7 +552,7 @@ MuseScore {
             }
             var next = Turbo.step(place, true)
             // Undo can clear the last sticking again.
-            var ended = atEnd && !next && !!Turbo.stickingAt(place)
+            var ended = atEnd && Turbo.isLast(place) && !!Turbo.stickingAt(place)
             if (letter) {
                 if (ended || place.segment.elementAt(place.track).type === Element.REST) return
                 showTurbo(Turbo.edit(curScore, root, place, letter, next || place))
@@ -569,6 +588,9 @@ MuseScore {
         anchors.fill: parent
         focus: true
         KeyNavigation.tab: docsButton
+        // MuseScore's theme leaves these two to the system. Unselected tabs and Start use them.
+        palette.dark: root.palette.windowText
+        palette.brightText: root.palette.window
         onActiveFocusChanged: if (activeFocus && root.sourceScore) returnTimer.restart()
         // Covers this tab before Start and while paused.
         Keys.onShortcutOverride: function(event) { root.claimKey(event) }
@@ -928,6 +950,7 @@ MuseScore {
                                 enabled: root.resizeText
                                 text: enteredSize === null ? (root.mode === 3 ? "9" : "10") : enteredSize
                                 onTextEdited: enteredSize = text
+                                onTextChanged: root.notice = ""
                                 Accessible.name: "Base size in points"
                                 Layout.preferredWidth: 48
                                 Layout.preferredHeight: 28
@@ -940,6 +963,7 @@ MuseScore {
                                 id: extraField
                                 visible: root.mode === 3
                                 text: "1"
+                                onTextChanged: root.notice = ""
                                 Accessible.name: "Accent increase in points"
                                 selectByMouse: true
                                 Layout.preferredWidth: 48
@@ -956,7 +980,7 @@ MuseScore {
                 wrapMode: Text.Wrap
                 visible: text.length > 0
                 text: root.issue || [root.turbo ? "" : root.notice, root.validation].filter(Boolean).join("\n") || (root.turbo || root.needsRange || root.rows.length ? "" :
-                    root.natural ? (entireScore.checked ? "No unpitched percussion found. Select the notes instead." : "No notes found.") :
+                    root.natural ? (entireScore.checked ? "No notes found on unpitched percussion staves. For other staves, use Selection." : "No notes found.") :
                     root.stems ? "No stems found." : root.accents ? "No accents, marcatos, staccatos or tenutos found." : "No stickings found. Select a note and choose Add → Text → Sticking.")
                 font.bold: true
             }

@@ -15,8 +15,9 @@ import randscore
 
 def patch(qml):
     """The two default choices have no id in the dialog."""
-    qml = qml.replace('RadioButton { text: "Stems up"', 'RadioButton { Component.onCompleted: root.stemUp = this; text: "Stems up"')
-    qml = qml.replace('RadioButton { text: "All above staff"', 'RadioButton { Component.onCompleted: root.markAbove = this; text: "All above staff"')
+    for name, label in (("stemUp", 'text: "Up"; Accessible.name: "Stems up"'), ("markAbove", 'text: "Above"; Accessible.name: "All above staff"')):
+        assert qml.count("RadioButton { " + label) == 1, label
+        qml = qml.replace("RadioButton { " + label, f"RadioButton {{ Component.onCompleted: root.{name} = this; {label}")
     # Keep what the dialog compared, to explain a failed check.
     assert qml.count("verified = Batch.verify(") == 1
     qml = qml.replace("verified = Batch.verify(", "root.qa.compared = [snapshot, Batch.snapshot(after)]; verified = Batch.verify(")

@@ -5,14 +5,14 @@ nav_order: 15
 
 # Known limits
 
-What EzSticking 0.6.0 cannot do, and what nobody has tested yet.
+What EzSticking 0.7.0 cannot do, and what nobody has tested yet.
 
 ## Not tested
 
 EzSticking was tested only with MuseScore Studio 4.7.8 on macOS. These are untested:
 
 - Windows and Linux.
-- Other versions of MuseScore.
+- Other versions of MuseScore. Versions before 4.7 lack functions that EzSticking needs.
 - A second monitor and switching between two open scores. These were only simulated.
 - Undo after MuseScore's autosave. Undo after a normal save was tested.
 
@@ -36,7 +36,6 @@ EzSticking was tested only with MuseScore Studio 4.7.8 on macOS. These are untes
 
 - **Beams between two staves** (the bars that join short notes) accept no stem direction in MuseScore. EzSticking skips them.
 - **Linked staves** (two staves that show the same music) can end up different. MuseScore copies stem directions but not the direction of a beam, so beamed stems on the copy can stay as they were. It does not copy accent positions at all. See [Linked staves](selections.md#linked-staves).
-- **Undo of a stem change can, rarely, lose a stem direction you set by hand.** Check hand-set stems after such an Undo.
 - **Accents moves all supported marks together.** You cannot move only the accents and leave the staccato dots. Some marks, such as staccatissimo, never move.
 
 ## Drum maps
@@ -51,7 +50,6 @@ A drum map tells MuseScore which line and notehead each drum uses.
 - **Text sizes need a point.** Type `9.5`, not `9,5`.
 - **R and L need a keyboard layout with Latin letters.** With a Russian or Greek layout, for example, the keys do nothing in Turbo and there is no message.
 - **The Tab key reaches only the ? button.** Use the mouse for the other controls.
-- **Light theme:** some page names and the **Start** button can be hard to read. This was seen after changing MuseScore's theme while the window was open.
 - **The last note in Turbo:** letters are ignored only while the frame says "Last note reached". The message can be gone after you leave the window and come back, or after Undo and Redo. The next letter then replaces the last one.
 - **Hidden side panel:** the window then covers the left edge of the page. Drag it away.
 

@@ -249,7 +249,8 @@ test("shared beam and both stems change in one undo command", () => {
     let writes = 0, direction = 1
     const beam = {
         get stemDirection() { return direction },
-        set stemDirection(value) { ++writes; direction = value }
+        set stemDirection(value) { ++writes; direction = value },
+        is(other) { return other === beam }
     }
     const chords = [0, 1].map(stemDirection => ({ type: 7, stemDirection, beam }))
     beam.elements = [chords[0], { type: 25 }, chords[1]]
@@ -258,6 +259,24 @@ test("shared beam and both stems change in one undo command", () => {
     assert.equal(beam.stemDirection, 2)
     assert.deepEqual(chords.map(c => c.stemDirection), [2, 2])
     assert.deepEqual(host.commands, ["start", "commit"])
+})
+
+test("every chord is recorded before the first and after the last beam", () => {
+    // Undoing or redoing a beam overwrites chords that layout has since moved to it.
+    const log = []
+    const logged = (name, object) => {
+        let direction = 0
+        return Object.defineProperty(object, "stemDirection", {
+            get: () => direction, set(value) { log.push(name); direction = value } })
+    }
+    const chords = ["a", "b"].map(name => {
+        const beam = logged("beam", { is: other => other === beam })
+        const chord = logged(name, { type: 7, track: 0, beam })
+        beam.elements = [chord]
+        return chord
+    })
+    apply(score(), chords.map(element => ({ element, direction: 2 })))
+    assert.match(log.join(" "), /^a b beam beam( a)+( b)+$/)
 })
 
 test("a rejected stem direction rolls back the batch", () => {
@@ -314,6 +333,21 @@ test("verify accepts copies of an edit on linked staves only", () => {
     assert.equal(verify(snapshot(elsewhere), elsewhere, edit, moved, [0, 0]), false) // another tick
     const voice = [at(0, "R"), at(4, "r", 480), at(5, "R")]
     assert.equal(verify(snapshot(elsewhere), elsewhere, edit, voice, [0, 0]), false) // another voice
+})
+
+test("verify refuses a change to another sticking on the same note", () => {
+    const before = [sticking("a", "r", 10), sticking("b", "RL", 10)]
+    const after = [sticking("a", "R", 10), sticking("b", "R", 10)]
+    const changes = [{ element: before[0].element, text: "R", size: null }]
+    assert.equal(verify(snapshot(before), before, changes, after, [0]), false)
+})
+
+test("verify only accepts a plain natural sticking", () => {
+    const row = text => ({ element: {}, track: 0, tick: 0, hand: "R", texts: [text], percussion: true, uneven: false })
+    const before = [row('<font size="14"/>l')]
+    const check = text => verify(snapshot(before), before, [{ element: before[0].element, hand: "R" }], [row(text)], [0])
+    assert.equal(check('<font size="14"/>R'), true)
+    assert.equal(check("<b>R</b>"), false)
 })
 
 test("a neighbour that MuseScore beams differently is no mismatch, a turned stem is", () => {

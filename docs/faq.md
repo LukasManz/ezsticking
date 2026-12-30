@@ -11,7 +11,7 @@ Short answers. Each one links to the page with the details.
 
 ### Does it work on Windows or on my version of MuseScore?
 
-It was tested only with MuseScore Studio 4.7.8 on macOS. Windows, Linux and other versions are untested. See [Known limits](limits.md#not-tested).
+It needs MuseScore Studio 4.7 or later. It was tested only with 4.7.8 on macOS. Windows, Linux and other versions are untested. See [Known limits](limits.md#not-tested).
 
 ### Why is EzSticking not in my menu?
 

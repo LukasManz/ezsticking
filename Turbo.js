@@ -26,10 +26,17 @@ function step(place, forward, rests) {
     return null
 }
 
-// The selected note's place if no chord follows it, or null.
+// Whether no struck chord follows. A tie over the last bar line does not count.
+function isLast(place) {
+    while ((place = step(place, true)))
+        if (!isTied(place.segment.elementAt(place.track))) return false
+    return true
+}
+
+// The selected note's place if it is the last one, or null.
 function lastPlace(score) {
     var place = position(score)
-    return place && !step(place, true) ? place : null
+    return place && isLast(place) ? place : null
 }
 
 // A note can have several stickings.
@@ -140,6 +147,8 @@ function pitchAt(score, place) {
             throw new Error("The drum map puts this sound in voice " + (drums.voice(pitch) + 1) + ". Select a note or rest there.")
         return pitch
     }
+    if (place.segment.elementAt(place.track).type === Element.CHORD)
+        throw new Error("The drum map does not have this sound. Select another note or a rest.")
     if (!drums) return 60
     var found = -1
     for (var i = 127; i >= 0; --i)
@@ -152,9 +161,10 @@ function pitchAt(score, place) {
 }
 
 // Enter a note, 1/length long, with its natural sticking and select what
-// follows it. All of it is one undo command. Read returns the natural hands of
-// the voice as far as this bar can change them. Returns the selected note or rest.
-function enter(score, api, place, length, read) {
+// follows it. All of it is one undo command. End is the exact tick where the note
+// ends. Read returns the natural hands of the voice as far as the note can change
+// them. Returns the selected note or rest.
+function enter(score, api, place, length, end, read) {
     var pitch = pitchAt(score, place)
     score.startCmd("Turbo note")
     var rollback = true
@@ -162,12 +172,11 @@ function enter(score, api, place, length, read) {
         var hands = {}
         read().forEach(function(row) { hands[row.tick] = row.hand })
         var fraction = place.segment.fraction
-        // A note longer than what it replaces can reach into the next bar.
-        var next = place.segment.parent.nextMeasure
-        var end = next ? next.nextMeasure : null
+        // Up to the end of the last bar that the note reaches, since it can break up a tuplet there.
         var old = []
-        for (var at = place; at && !(end && at.segment.parent.is(end)); at = step(at, true)) {
-            at.wasTied = isTied(at.segment.elementAt(at.track))
+        for (var at = place; at; at = step(at, true)) {
+            var first = at.segment.parent.firstSegment.fraction
+            if (!at.segment.parent.is(place.segment.parent) && 1920 * first.numerator / first.denominator >= end) break
             old.push(at)
         }
         var cursor = cursorAt(score, place)
@@ -176,7 +185,7 @@ function enter(score, api, place, length, read) {
         // MuseScore leaves the stickings of overwritten notes behind.
         old.slice(1).forEach(function(other) {
             var element = other.segment.elementAt(other.track)
-            if (!element || element.type !== Element.CHORD || (isTied(element) && !other.wasTied)) write(score, api, other, "")
+            if (!element || element.type !== Element.CHORD) write(score, api, other, "")
         })
         // MuseScore can replace the segment, so find it again.
         var entered = null
@@ -186,14 +195,17 @@ function enter(score, api, place, length, read) {
             if (isNew) entered = row
             // A shorter note leaves the rest of a longer one as notes of their own. Finer notes
             // change the count around them, but leave stickings that did not follow it.
-            if (isNew || !hands[row.tick] || (row.texts.length === 1 && hands[row.tick] !== row.hand
+            if (isNew || (!hands[row.tick] && !row.texts.length) || (row.texts.length === 1 && hands[row.tick] !== row.hand
                     && row.texts[0].replace(/<[^>]*>/g, "").trim().toUpperCase() === hands[row.tick]))
                 write(score, api, row.place, row.hand)
         })
         if (!entered || entered.element.notes[0].pitch !== pitch) throw new Error("MuseScore could not enter the note.")
         var target = step(entered.place, true, true)
-        // The rest of this note after a bar line is not a new one.
-        while (target && isTied(target.segment.elementAt(target.track))) target = step(target, true, true)
+        // The rest of this note after a bar line is not a new one, so it loses the stickings under it.
+        while (target && isTied(target.segment.elementAt(target.track))) {
+            write(score, api, target, "")
+            target = step(target, true, true)
+        }
         var selected = select(score, target || entered.place)
         rollback = false
         return selected

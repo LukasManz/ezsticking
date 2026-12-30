@@ -113,7 +113,8 @@ qa.checkNatural = function(old, now, op, range, rows) {
     rows.forEach(function(r) {
         var staff = r.track >> 2
         if (range ? !(r.tick >= range[0] && r.tick < range[1] && staff >= range[2] && staff < range[3] && staves[staff].show && staves[staff].part.show) : !r.percussion) return
-        if (r.texts.length && !op.replace || r.texts.length === 1 && r.texts[0].replace(/<[^>]*>/g, "").trim().toUpperCase() === r.hand) return
+        if (r.texts.length && !op.replace || r.texts.length === 1 && (op.replace ? r.texts[0].replace(/^<font size="[^"]*"\s*\/>/, "")
+                : r.texts[0].replace(/<[^>]*>/g, "").trim().toUpperCase()) === r.hand) return
         groups.forEach(function(g, i) { if (g === groups[staff]) want[r.tick + "," + (i * 4 + r.track % 4)] = [r.hand] })
     })
     var got = {}

@@ -7,6 +7,8 @@ function apply(score, changes, write) {
     score.startCmd("EzSticking")
     var rollback = true
     try {
+        var beams = beamsToWrite(changes)
+        beams.forEach(recordMembers)
         for (var i = 0; i < changes.length; ++i) {
             var change = changes[i]
             var element = change.element
@@ -18,10 +20,8 @@ function apply(score, changes, write) {
                 // An explicit beam direction overrides its chords. Shared
                 // beams need just one write, even across multiple stems.
                 var beam = element.beam
-                if (beam && beam.stemDirection !== change.direction) {
-                    recordMembers(beam, change.direction)
+                if (beam && beam.stemDirection !== change.direction)
                     beam.stemDirection = change.direction
-                }
                 if (element.stemDirection !== change.direction)
                     element.stemDirection = change.direction
                 if (element.stemDirection !== change.direction ||
@@ -49,6 +49,7 @@ function apply(score, changes, write) {
             if (!stickingMatches(element, change))
                 throw new Error("MuseScore could not update a sticking.")
         }
+        beams.forEach(recordMembers)
         rollback = false
     } finally {
         score.endCmd(rollback)
@@ -56,17 +57,36 @@ function apply(score, changes, write) {
     return changes.length
 }
 
-// Writing a beam's direction, or undoing that, also overwrites its chords
-// without an undo record. Record every chord first, so that undo restores it
-// after the beam. Writing an equal value records nothing, so go through another.
-function recordMembers(beam, direction) {
-    var members = beam.elements
+// Each beam whose direction the changes replace, once, as { beam, direction }.
+function beamsToWrite(changes) {
+    var result = []
+    var last = {}
+    for (var i = 0; i < changes.length; ++i) {
+        var chord = changes[i].element
+        var direction = changes[i].direction
+        var beam = direction !== undefined && chord.beam
+        if (!beam || beam.stemDirection === direction) continue
+        var isGrace = chord.parent && chord.parent.type === Element.CHORD
+        var key = (isGrace ? "grace" : "") + chord.track
+        if (last[key] && beam.is(last[key])) continue
+        last[key] = beam
+        result.push({ beam: beam, direction: direction })
+    }
+    return result
+}
+
+// Undoing or redoing a beam's direction also overwrites its chords, without a
+// record. Layout can also reuse a beam for other chords.
+// So record every chord before the first beam, for undo, and after the last
+// one, for redo. Writing an equal value records nothing, so go through another.
+function recordMembers(write) {
+    var members = write.beam.elements
     for (var i = 0; i < members.length; ++i) {
         var chord = members[i]
         if (chord.type !== Element.CHORD) continue
-        if (chord.stemDirection === direction)
-            chord.stemDirection = direction === Direction.AUTO ? Direction.UP : Direction.AUTO
-        chord.stemDirection = direction
+        if (chord.stemDirection === write.direction)
+            chord.stemDirection = write.direction === Direction.AUTO ? Direction.UP : Direction.AUTO
+        chord.stemDirection = write.direction
     }
 }
 
@@ -112,7 +132,8 @@ function verify(before, rows, changes, after, links) {
             return row.direction === change.direction &&
                 (copy || row.beamDirection === null || row.beamDirection === change.direction)
         if (change.hand !== undefined)
-            return row.texts.length === 1 && row.texts[0].replace(/<[^>]*>/g, "") === change.hand
+            // A replaced sticking only keeps its size.
+            return row.texts.length === 1 && row.texts[0].replace(/^<font size="[^"]*"\s*\/>/, "") === change.hand
         if (change.anchor !== undefined)
             return row.anchor === change.anchor && row.glyph === Direction.AUTO
         return stickingMatches(row.element, change) &&
@@ -134,7 +155,7 @@ function verify(before, rows, changes, after, links) {
         if (now[i][0] !== old[i][0] || now[i][1] !== old[i][1]) return false
         if (next >= changes.length || changes[next].element !== rows[i].element) continue
         planned[i] = changes[next++]
-        if (links) copied[place(i)] = (copied[place(i)] || []).concat([planned[i]])
+        if (links) copied[place(i)] = (copied[place(i)] || []).concat([{ change: planned[i], track: now[i][1] }])
     }
     if (next !== changes.length) return false
     for (i = 0; i < now.length; ++i) {
@@ -145,7 +166,9 @@ function verify(before, rows, changes, after, links) {
             // a linked beam can also start to agree with its chords.
             if (after[i].direction !== undefined && now[i][2] === old[i][2]
                     && (now[i][3] === Direction.AUTO || isLinked(i))) continue
-            if (!links || !(copied[place(i)] || []).some(function(change) { return matches(i, change, true) })) return false
+            if (!links || !(copied[place(i)] || []).some(function(copy) {
+                return copy.track !== now[i][1] && matches(i, copy.change, true)
+            })) return false
         }
     }
     return true
@@ -253,7 +276,9 @@ function checkDrumMaps(score) {
     throw error
 }
 
-// The plugin API lists every notehead group except the custom one.
+// The plugin API does not name the custom group. It leaves out some others too,
+// like the Swiss rudiments, so those also count as custom here. That can block
+// an edit that is safe, but never lets an unsafe one through.
 function isCustomHead(group) {
     need(typeof NoteHeadGroup !== "undefined" && typeof NoteHeadGroup.HEAD_NORMAL === "number", "notehead groups")
     for (var name in NoteHeadGroup)

@@ -35,7 +35,7 @@ The letters are capitals. Change their case or size afterwards on the [Style](st
 | **Lead** | Choose **Right** or **Left**. **Left** swaps every R and L in the examples below |
 | **Replace existing stickings** | Leave it off to keep existing stickings. Turn it on for [plain capitals](#skipped-and-unchanged) |
 
-**Marimba and other pitched instruments:** with **Entire score**, a score without unpitched percussion shows "No unpitched percussion found. Select the notes instead." Choose **Selection** and select the measures on the marimba staff.
+**Marimba and other pitched instruments:** with **Entire score**, a score without notes on unpitched percussion shows "No notes found on unpitched percussion staves. For other staves, use Selection." Choose **Selection** and select the measures on the marimba staff.
 
 **Lead** also sets the hand for [Turbo note entry](turbo.md#enter-notes). This choice is not saved between sessions.
 

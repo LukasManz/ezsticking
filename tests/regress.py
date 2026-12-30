@@ -47,6 +47,40 @@ function chords() {
 function directions() { return chords().map(function(c) { return c.stemDirection }).join("") }
 """
 
+TURBO = """
+function letters() {
+    return chords().map(function(c) { return Turbo.stickingsAt({ segment: c.parent, track: 0 }).map(function(s) { return s.text }).join("+") || "." }).join(" ")
+}
+function type(text, key) { typeKey({ key: key || 0, text: text, modifiers: 0, isAutoRepeat: false, matches: function() { return false } }) }
+function start(index) {
+    tabs.currentIndex = 3
+    curScore.startCmd("Click a note")
+    curScore.selection.select(chords()[index].notes[0])
+    curScore.endCmd()
+    startTurbo()
+}
+// One undo step returns the exact stickings and lengths, and redo repeats them.
+function undoes(before, name) {
+    var after = shape()
+    undo()
+    check(shape() === before, name + " undo " + shape())
+    redo()
+    check(shape() === after, name + " redo " + shape())
+}
+function shape() { return letters() + chords().map(function(c) { return " " + c.actualDuration.ticks + (c.notes[0].tieBack ? "~" : "") }).join("") }
+"""
+
+
+def bar(length):
+    return f'</voice></Measure><Measure len="{length}"><voice>'
+
+
+def tied(side):
+    sign = "" if side == "next" else "-"
+    return chord().replace("</Note>", '<Spanner type="Tie">' + ("<Tie/>" if side == "next" else "")
+                           + f"<{side}><location><fractions>{sign}1/8</fractions></location></{side}></Spanner></Note>")
+
+
 def stale(gui):
     gui.js(HELPERS + "entireScore.checked = true; applyButton.clicked()" + CHECK_STALE % (0, "false"))
     gui.raise_("stalepreview")
@@ -113,6 +147,33 @@ CASES = {
         check(preview.changes.length === 3, "counts " + preview.changes.length)
         applyButton.clicked()
         check(showingResult && !graces[0].up && !graces[1].up, "down")
+        """),
+    # The dialog's Undo only undoes its own last command, whatever the letters say.
+    "undoempty": (sticking("r") + chord(kind="quarter") * 2 + REST, """
+        curScore.startCmd("Stem")
+        chords()[0].stemDirection = Direction.DOWN
+        curScore.endCmd()
+        entireScore.checked = true
+        applyButton.clicked()
+        modeChoices.itemAt(1).clicked()
+        applyButton.clicked()
+        check(showingResult && Scan.scan(curScore)[0].element.text === "r", "applied twice")
+        for (var i = 0; i < 3; ++i) undo()
+        undoButton.clicked()
+        check(notice.indexOf("Use Undo in MuseScore") > 0 && directions() === "00", "redid a stem " + directions())
+        for (i = 0; i < 3; ++i) redo()
+        check(Scan.scan(curScore)[0].element.text === "r" && directions() === "20", "redo is complete")
+        """),
+    "undoother": (sticking("r") + chord(kind="quarter") * 2 + REST, """
+        entireScore.checked = true
+        applyButton.clicked()
+        undo()
+        curScore.startCmd("Same letter and a stem")
+        Scan.scan(curScore)[0].element.text = "R"
+        chords()[0].stemDirection = Direction.DOWN
+        curScore.endCmd()
+        undoButton.clicked()
+        check(notice.indexOf("Use Undo in MuseScore") > 0 && directions() === "20", "undid a stem " + directions())
         """),
     # MuseScore copies chord directions to a linked staff, but not the beam's.
     "linkedbeam": (
@@ -282,6 +343,60 @@ CASES = {
         check(shape() === start, "undo all " + shape())
         undoTurbo("redo")
         check(shape() === "R8 -8 -16 " && !atEnd, "redo " + shape())
+        """),
+    # Breaking a tie turns its second note into a new one. Its own sticking stays.
+    "entrytie": (
+        sticking("L") + chord() + sticking("L") + tied("next") + sticking("RL") + tied("prev") + chord() + REST, TURBO + """
+        start(0)
+        var before = shape()
+        type("5")
+        check(!notice && letters() === "R RL .", "entered " + shape())
+        undoes(before, "entry")
+        """),
+    # The last note stays protected when it is tied over a bar line.
+    "entryend": (
+        (sticking("L") + chord()) * 8 + bar("1/8") + sticking("L") + chord(), TURBO + """
+        start(7)
+        var before = shape()
+        type("5")
+        check(atEnd && letters() === "L L L L L L L R .", "entered " + shape())
+        undoes(before, "entry")
+        type("L")
+        check(atEnd && letters() === "L L L L L L L R .", "protected " + letters())
+        type("", Qt.Key_Backspace)
+        check(!atEnd && letters() === "L L L L L L L . .", "backspace " + letters())
+        """),
+    # A quarter over three short bars takes the stickings of all of them away.
+    "entryshortbars": (
+        "<Rest><dots>1</dots><durationType>half</durationType></Rest>" + (sticking("r") + chord(kind="16th")) * 4
+        + (bar("1/16") + sticking("r") + chord(kind="16th")) * 5, TURBO + """
+        start(3)
+        var before = shape()
+        type("5")
+        check(!notice && letters() === "r r r L . . . r r", "entered " + shape())
+        undoes(before, "entry")
+        """),
+    # Also if the note under it was tied before.
+    "entrytiedover": (
+        "<Rest><dots>1</dots><durationType>half</durationType></Rest><Rest><durationType>eighth</durationType></Rest>"
+        + chord(kind="16th") + tied("next").replace("eighth", "16th").replace("1/8", "1/16") + "</voice></Measure><Measure><voice>"
+        + sticking("RL") + tied("prev").replace("1/8", "1/16") + chord() + "<Rest><durationType>quarter</durationType></Rest>" + REST, TURBO + """
+        check(chords()[2].notes[0].tieBack, "tied at the start")
+        start(0)
+        var before = shape()
+        type("5")
+        check(!notice && letters().split(" ")[1] === "." && letters().indexOf("RL") < 0, "entered " + shape())
+        undoes(before, "entry")
+        """),
+    # A drum that the map lacks must not turn into another one.
+    "entryunmapped": (
+        chord().replace("<pitch>38</pitch>", "<pitch>72</pitch>") + chord() * 3 + REST, TURBO + """
+        start(0)
+        check(!notice && !mapWarning, "starts " + mapWarning)
+        var before = shape()
+        type("5")
+        check(notice.indexOf("does not have this sound") > 0, "refused")
+        check(shape() === before && chords()[0].notes[0].pitch === 72, "unchanged " + shape())
         """),
     # The same counts can stand for other stems once the beams change.
     "beamswap": (
