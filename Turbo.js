@@ -177,7 +177,6 @@ function enter(score, api, place, length, end, read) {
         for (var at = place; at; at = step(at, true)) {
             var first = at.segment.parent.firstSegment.fraction
             if (!at.segment.parent.is(place.segment.parent) && 1920 * first.numerator / first.denominator >= end) break
-            at.wasTied = isTied(at.segment.elementAt(at.track))
             old.push(at)
         }
         var cursor = cursorAt(score, place)
@@ -186,7 +185,7 @@ function enter(score, api, place, length, end, read) {
         // MuseScore leaves the stickings of overwritten notes behind.
         old.slice(1).forEach(function(other) {
             var element = other.segment.elementAt(other.track)
-            if (!element || element.type !== Element.CHORD || (isTied(element) && !other.wasTied)) write(score, api, other, "")
+            if (!element || element.type !== Element.CHORD) write(score, api, other, "")
         })
         // MuseScore can replace the segment, so find it again.
         var entered = null
@@ -202,8 +201,11 @@ function enter(score, api, place, length, end, read) {
         })
         if (!entered || entered.element.notes[0].pitch !== pitch) throw new Error("MuseScore could not enter the note.")
         var target = step(entered.place, true, true)
-        // The rest of this note after a bar line is not a new one.
-        while (target && isTied(target.segment.elementAt(target.track))) target = step(target, true, true)
+        // The rest of this note after a bar line is not a new one, so it loses the stickings under it.
+        while (target && isTied(target.segment.elementAt(target.track))) {
+            write(score, api, target, "")
+            target = step(target, true, true)
+        }
         var selected = select(score, target || entered.place)
         rollback = false
         return selected

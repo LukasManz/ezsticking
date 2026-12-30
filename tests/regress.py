@@ -376,6 +376,18 @@ CASES = {
         check(!notice && letters() === "r r r L . . . r r", "entered " + shape())
         undoes(before, "entry")
         """),
+    # Also if the note under it was tied before.
+    "entrytiedover": (
+        "<Rest><dots>1</dots><durationType>half</durationType></Rest><Rest><durationType>eighth</durationType></Rest>"
+        + chord(kind="16th") + tied("next").replace("eighth", "16th").replace("1/8", "1/16") + "</voice></Measure><Measure><voice>"
+        + sticking("RL") + tied("prev").replace("1/8", "1/16") + chord() + "<Rest><durationType>quarter</durationType></Rest>" + REST, TURBO + """
+        check(chords()[2].notes[0].tieBack, "tied at the start")
+        start(0)
+        var before = shape()
+        type("5")
+        check(!notice && letters().split(" ")[1] === "." && letters().indexOf("RL") < 0, "entered " + shape())
+        undoes(before, "entry")
+        """),
     # A drum that the map lacks must not turn into another one.
     "entryunmapped": (
         chord().replace("<pitch>38</pitch>", "<pitch>72</pitch>") + chord() * 3 + REST, TURBO + """

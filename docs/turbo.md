@@ -128,7 +128,7 @@ After you type on the last note of the staff and voice, it stays selected and th
 
 More letters and [new notes](#enter-notes) are ignored so that you do not overwrite the last one by accident. To correct it, press Backspace to delete it, or press ← once, and type the new letter. The first ← stays on the last note, the next one moves back.
 
-The same goes for a last note that is tied over a bar line. This protection ends when you leave the EzSticking window and come back. It can also be missing after Undo and Redo. So look at the frame: if it does not say "Last note reached", the next letter replaces the last one.
+The same goes for a note that you [entered](#enter-notes) and that is tied over the last bar line. If you type letters instead, Turbo also stops on the tied part. This protection ends when you leave the EzSticking window and come back. It can also be missing after Undo and Redo. So look at the frame: if it does not say "Last note reached", the next letter replaces the last one.
 
 ## "MuseScore could not select the note."
 
