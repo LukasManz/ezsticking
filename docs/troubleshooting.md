@@ -57,9 +57,9 @@ Nothing is left to change. Everything already matches or is skipped. If most of 
 
 Style found no stickings in the passage. Letters written as lyrics, fingerings or staff text do not count, even if they look the same. Write stickings with [Turbo](turbo.md) or [Natural](natural.md), or with MuseScore's **Add → Text → Sticking**.
 
-### "No unpitched percussion found. Select the notes instead."
+### "No notes found on unpitched percussion staves. For other staves, use Selection."
 
-Natural with **Entire score** only writes on drums and other unpitched percussion. For a marimba, xylophone or other pitched instrument, choose **Selection** and select the notes.
+Natural with **Entire score** only writes on drums and other unpitched percussion, and found no notes there. For a marimba, xylophone or other pitched instrument, choose **Selection** and select the notes.
 
 ### "No notes found."
 
@@ -73,11 +73,11 @@ The passage has no notes with stems, for example only rests or whole notes.
 
 The passage has none of the marks that Accents can move. Others, such as staccatissimo, do not count. See [Accents](accents.md).
 
-### "Enter a base size from 1 to 100 pt, in tenths."
+### "Enter a base size from 1 to 100 pt, such as 9 or 9.5."
 
 The text size on the Style page is not valid. Type only a number, with a point and not a comma, and at most one digit after it: `9.5`, not `9,5` or `9.25`.
 
-### "Enter an increase from 0.1 pt, in tenths, up to 100 pt in total."
+### "Enter an increase from 0.1 pt, such as 1 or 1.5, up to 100 pt in total."
 
 The number in **Accents +** is not valid. Use at least `0.1`, with the zero in front. Base size and increase together can be at most 100 pt.
 
@@ -126,6 +126,10 @@ The number can differ. When you [enter notes](turbo.md#enter-notes), MuseScore p
 ### "The drum map has no sound for voice 2."
 
 The number can differ. The selected voice has no earlier note to copy, and the drum map puts all its drums in other voices. Nothing was written. Select a note or rest in another voice.
+
+### "The drum map does not have this sound. Select another note or a rest."
+
+When you [enter notes](turbo.md#enter-notes), Turbo copies the sound of the selected note. The drum map has no entry for this one, so MuseScore cannot enter it. Nothing was written. Select another note or a rest.
 
 ### "MuseScore could not enter the note."
 
@@ -249,7 +253,7 @@ Accents: EzSticking could not read the mark, its position or its direction. Move
 
 ### "The score changed since the last Apply. Use Undo in MuseScore instead."
 
-Something else was edited after the last Apply, or you already undid it in MuseScore. EzSticking left the score as it was, and its **Undo** button is now grey. Click the score and press **⌘Z** or **Ctrl+Z**. MuseScore takes back the newest edit first.
+The last Apply is no longer MuseScore's newest edit. Something else was edited after it, or you already undid it in MuseScore. EzSticking left the score as it was, and its **Undo** button is now grey. Click the score and press **⌘Z** or **Ctrl+Z**. MuseScore takes back the newest edit first.
 
 ### "The last Apply was in another score. Open that score to undo it."
 
@@ -288,7 +292,7 @@ The fix is the same for all of them. [Read Show details](drum-map.md#read-show-d
 
 ## MuseScore version messages
 
-EzSticking could not get something it needs from your version of MuseScore. No setting in the score fixes this. EzSticking was tested with MuseScore Studio 4.7.8. On macOS, **MuseScore Studio → About MuseScore Studio** shows yours. If you have the tested version, [report it](report-a-bug.md).
+EzSticking could not get something it needs from your version of MuseScore. No setting in the score fixes this. EzSticking needs MuseScore Studio 4.7 or later and was tested with 4.7.8. On macOS, **MuseScore Studio → About MuseScore Studio** shows yours. If you have the tested version, [report it](report-a-bug.md).
 
 | Message | What does not work |
 | --- | --- |

@@ -7,7 +7,7 @@ nav_order: 2
 
 You copy six files into a folder, then switch the plugin on in MuseScore.
 
-**Will it work for me?** EzSticking is made for MuseScore Studio 4 and was tested only with version 4.7.8 on macOS. Windows, Linux and other versions are untested. More in [Known limits](limits.md).
+**Will it work for me?** EzSticking needs MuseScore Studio 4.7 or later. It was tested only with version 4.7.8 on macOS. Windows, Linux and other versions are untested. More in [Known limits](limits.md).
 
 ## Install
 

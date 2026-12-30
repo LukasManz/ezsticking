@@ -40,7 +40,7 @@ Select one note or rest. Wait for "Typing:" or click **Start**. Choose **Right**
 
 Turbo writes the note with a capital R or L from the [rhythm](natural.md#counting-rules). It selects the next note or rest. R and L do nothing on a rest.
 
-You get the selected note's sound. On a rest, Turbo uses the last note in the same voice (line of music). With no earlier note, it tries snare, then the first drum with a normal notehead. On a pitched staff it uses middle C.
+You get the selected note's sound. On a rest, Turbo uses the last note in the same voice (line of music). If the drum map lacks the selected note's sound, Turbo enters nothing and says so. With no earlier note, it tries snare, then the first drum with a normal notehead. On a pitched staff it uses middle C.
 
 MuseScore decides which notes the new note replaces. Their stickings go too. If you enter a short note over a longer one, MuseScore keeps the rest of the long note as extra notes. They get stickings too. A shorter note can change the count in the bar. Turbo updates single letters that matched the old count and leaves other hands alone. Press **⌘Z** (**Ctrl+Z** outside macOS) to undo the note, its sticking and these changes together.
 
@@ -128,7 +128,7 @@ After you type on the last note of the staff and voice, it stays selected and th
 
 More letters and [new notes](#enter-notes) are ignored so that you do not overwrite the last one by accident. To correct it, press Backspace to delete it, or press ← once, and type the new letter. The first ← stays on the last note, the next one moves back.
 
-This protection ends when you leave the EzSticking window and come back. It can also be missing after Undo and Redo. So look at the frame: if it does not say "Last note reached", the next letter replaces the last one.
+The same goes for a last note that is tied over a bar line. This protection ends when you leave the EzSticking window and come back. It can also be missing after Undo and Redo. So look at the frame: if it does not say "Last note reached", the next letter replaces the last one.
 
 ## "MuseScore could not select the note."
 

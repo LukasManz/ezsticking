@@ -83,8 +83,8 @@ A base size you type stays when you switch to another style. It is forgotten whe
 
 Use a point, not a comma, and at most one digit after it: `9.5`, not `9,5` or `9.55`. Write `0.5`, not `.5`. Do not type "pt". Otherwise **Apply** stays off and you see one of these messages:
 
-- "Enter a base size from 1 to 100 pt, in tenths."
-- "Enter an increase from 0.1 pt, in tenths, up to 100 pt in total."
+- "Enter a base size from 1 to 100 pt, such as 9 or 9.5."
+- "Enter an increase from 0.1 pt, such as 1 or 1.5, up to 100 pt in total."
 
 ### Letters are still different sizes
 

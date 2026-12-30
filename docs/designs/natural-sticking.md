@@ -61,13 +61,13 @@ All positions are in the staff's own time (a local time signature stretches it).
 ### Modules
 
 `Natural.js`
-- `scan(score, links, only)` returns one row per struck main chord in score order: `{ element, place: { segment, track }, tick, track, hand, texts, percussion }`. `hand` is "R" or "L". `hand` is for a right-hand lead. `texts` lists the text of each sticking on it. `only` is `{ track, measure }` for note entry: it reads one voice, from the bar that its count depends on to the last bar that depends on it.
+- `scan(score, links, only)` returns one row per struck main chord in score order: `{ element, place: { segment, track }, tick, track, hand, texts, percussion }`. `hand` is "R" or "L". `hand` is for a right-hand lead. `texts` lists the text of each sticking on it. `only` is `{ track, measure, end }` for note entry: it reads one voice, from the bar that its count depends on to the last bar that depends on it. `end` is the exact tick where the note ends.
 
 `Styles.js`
 - `planNatural(rows, replace, left)` returns the usual `{ changes, unchanged, skipped, reasons }`, with changes `{ element, place, hand }`.
 
 `Turbo.js`
-- `enter(score, api, place, length, read)` enters a note 1/`length` long, writes the stickings that changed and selects what follows.
+- `enter(score, api, place, length, end, read)` enters a note 1/`length` long, writes the stickings that changed and selects what follows.
 
 ## Turbo
 
@@ -84,6 +84,8 @@ All positions are in the staff's own time (a local time signature stretches it).
 - The new note gets its natural sticking in capitals, using **Lead**. The next note or rest is selected.
 - The sound is that of the selected note, else of the nearest note before it in the voice, else the drum map's snare (38), else its first normal notehead. A pitched staff without notes gets middle C.
 - MuseScore's own rules decide what the note overwrites. Stickings under it go too. If it is shorter than the note it replaces, MuseScore keeps what is left as notes. They get natural stickings too.
+- A sticking on a note stays when the entered note only breaks the tie before it.
+- If the drum map lacks the selected note's sound, nothing is entered.
 - A faster note can change the count of notes already in the bar. Those whose single sticking still followed the old count are updated. Stickings typed differently stay.
 - One entry, with everything it changes, is one undo step.
 - R and L do nothing on a rest.
