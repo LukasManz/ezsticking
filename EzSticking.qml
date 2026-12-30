@@ -77,16 +77,14 @@ MuseScore {
     onNoticeChanged: if (!notice) showingResult = false
     onModeChanged: notice = ""
     onResizeTextChanged: notice = ""
-    onBaseChanged: notice = ""
-    onExtraChanged: notice = ""
     readonly property bool resizeText: mode === 3 || resizeBox.checked
     readonly property real base: Number(baseField.text)
     readonly property real extra: Number(extraField.text)
     readonly property string validation: {
         if (tab !== 0 || !resizeText) return ""
-        if (!validSize(baseField.text, 1)) return "Enter a base size from 1 to 100 pt, in tenths."
+        if (!validSize(baseField.text, 1)) return "Enter a base size from 1 to 100 pt, such as 9 or 9.5."
         if (mode === 3 && (!validSize(extraField.text, 0.1) || base + extra > 100))
-            return "Enter an increase from 0.1 pt, in tenths, up to 100 pt in total."
+            return "Enter an increase from 0.1 pt, such as 1 or 1.5, up to 100 pt in total."
         return ""
     }
     readonly property var preview: {
@@ -261,7 +259,8 @@ MuseScore {
         try {
             if (issue || mapWarning || isStale(readScore())) loadScore()
         } catch (error) {
-            issue = error.message
+            // Remember the score that failed, so that switching back clears the message.
+            loadScore()
         }
     }
 
@@ -948,6 +947,7 @@ MuseScore {
                                 enabled: root.resizeText
                                 text: enteredSize === null ? (root.mode === 3 ? "9" : "10") : enteredSize
                                 onTextEdited: enteredSize = text
+                                onTextChanged: root.notice = ""
                                 Accessible.name: "Base size in points"
                                 Layout.preferredWidth: 48
                                 Layout.preferredHeight: 28
@@ -960,6 +960,7 @@ MuseScore {
                                 id: extraField
                                 visible: root.mode === 3
                                 text: "1"
+                                onTextChanged: root.notice = ""
                                 Accessible.name: "Accent increase in points"
                                 selectByMouse: true
                                 Layout.preferredWidth: 48
@@ -976,7 +977,7 @@ MuseScore {
                 wrapMode: Text.Wrap
                 visible: text.length > 0
                 text: root.issue || [root.turbo ? "" : root.notice, root.validation].filter(Boolean).join("\n") || (root.turbo || root.needsRange || root.rows.length ? "" :
-                    root.natural ? (entireScore.checked ? "No unpitched percussion found. Select the notes instead." : "No notes found.") :
+                    root.natural ? (entireScore.checked ? "No notes found on unpitched percussion staves. For other staves, use Selection." : "No notes found.") :
                     root.stems ? "No stems found." : root.accents ? "No accents, marcatos, staccatos or tenutos found." : "No stickings found. Select a note and choose Add → Text → Sticking.")
                 font.bold: true
             }
