@@ -7,6 +7,8 @@ function apply(score, changes, write) {
     score.startCmd("EzSticking")
     var rollback = true
     try {
+        var beams = beamsToWrite(changes)
+        beams.forEach(recordMembers)
         for (var i = 0; i < changes.length; ++i) {
             var change = changes[i]
             var element = change.element
@@ -18,10 +20,8 @@ function apply(score, changes, write) {
                 // An explicit beam direction overrides its chords. Shared
                 // beams need just one write, even across multiple stems.
                 var beam = element.beam
-                if (beam && beam.stemDirection !== change.direction) {
-                    recordMembers(beam, change.direction)
+                if (beam && beam.stemDirection !== change.direction)
                     beam.stemDirection = change.direction
-                }
                 if (element.stemDirection !== change.direction)
                     element.stemDirection = change.direction
                 if (element.stemDirection !== change.direction ||
@@ -49,6 +49,7 @@ function apply(score, changes, write) {
             if (!stickingMatches(element, change))
                 throw new Error("MuseScore could not update a sticking.")
         }
+        beams.forEach(recordMembers)
         rollback = false
     } finally {
         score.endCmd(rollback)
@@ -56,17 +57,36 @@ function apply(score, changes, write) {
     return changes.length
 }
 
-// Writing a beam's direction, or undoing that, also overwrites its chords
-// without an undo record. Record every chord first, so that undo restores it
-// after the beam. Writing an equal value records nothing, so go through another.
-function recordMembers(beam, direction) {
-    var members = beam.elements
+// Each beam whose direction the changes replace, once, as { beam, direction }.
+function beamsToWrite(changes) {
+    var result = []
+    var last = {}
+    for (var i = 0; i < changes.length; ++i) {
+        var chord = changes[i].element
+        var direction = changes[i].direction
+        var beam = direction !== undefined && chord.beam
+        if (!beam || beam.stemDirection === direction) continue
+        var isGrace = chord.parent && chord.parent.type === Element.CHORD
+        var key = (isGrace ? "grace" : "") + chord.track
+        if (last[key] && beam.is(last[key])) continue
+        last[key] = beam
+        result.push({ beam: beam, direction: direction })
+    }
+    return result
+}
+
+// Undoing or redoing a beam's direction also overwrites its chords, without a
+// record. Layout can also reuse a beam for other chords.
+// So record every chord before the first beam, for undo, and after the last
+// one, for redo. Writing an equal value records nothing, so go through another.
+function recordMembers(write) {
+    var members = write.beam.elements
     for (var i = 0; i < members.length; ++i) {
         var chord = members[i]
         if (chord.type !== Element.CHORD) continue
-        if (chord.stemDirection === direction)
-            chord.stemDirection = direction === Direction.AUTO ? Direction.UP : Direction.AUTO
-        chord.stemDirection = direction
+        if (chord.stemDirection === write.direction)
+            chord.stemDirection = write.direction === Direction.AUTO ? Direction.UP : Direction.AUTO
+        chord.stemDirection = write.direction
     }
 }
 
